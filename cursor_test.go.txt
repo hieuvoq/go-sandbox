@@ -1,0 +1,23 @@
+package cursor
+
+import "testing"
+
+type Cursor struct{ Block, Index int }
+
+func After(e, c Cursor) bool {
+	return PREDICATE
+}
+
+func check(t *testing.T, e Cursor, want bool) {
+	t.Helper()
+	c := Cursor{100, 3}
+	if got := After(e, c); got != want {
+		t.Errorf("event=%d:%d cursor=100:3  got %t, want %t", e.Block, e.Index, got, want)
+	}
+}
+
+func TestNewBlock(t *testing.T)   { check(t, Cursor{102, 0}, true) }
+func TestLaterLog(t *testing.T)   { check(t, Cursor{100, 7}, true) }
+func TestSameCursor(t *testing.T) { check(t, Cursor{100, 3}, false) }
+func TestEarlierLog(t *testing.T) { check(t, Cursor{100, 2}, false) }
+func TestOldBlock(t *testing.T)   { check(t, Cursor{99, 8}, false) }

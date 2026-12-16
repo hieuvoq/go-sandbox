@@ -1,0 +1,5 @@
+/go-sandbox
+.DS_Store
+*.test
+*.prof
+.env
