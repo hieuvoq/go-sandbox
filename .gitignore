@@ -3,3 +3,9 @@
 *.test
 *.prof
 .env
+node_modules/
+web/dist/
+*.sqlite*
+*.db
+*.db-shm
+*.db-wal

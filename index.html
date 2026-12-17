@@ -1,78 +1,104 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Go Sandbox · Cursor pagination</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f5f6f8;color:#142439;font:16px/1.6 system-ui,sans-serif}
-main{max-width:1100px;margin:auto;padding:4vh 22px}
-header,.bar,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-header{margin-bottom:28px}
-header strong{font-size:21px;letter-spacing:-.6px}
-header strong span{background:#104f45;color:white;border-radius:9px;padding:4px 9px;margin-right:8px}
-small{color:#55647a;font-size:13px}
-h1{font-size:clamp(25px,3vw,33px);line-height:1.18;letter-spacing:-1px;margin:11px 0 18px}
-.layout{display:grid;grid-template-columns:2fr 3fr;gap:20px;align-items:start}
-article,form{background:white;border:1px solid #d8dfe7;border-radius:16px;overflow:hidden;min-width:0}
-article{padding:25px}
-.tag{letter-spacing:1.4px;text-transform:uppercase;color:#087361;font:600 12px system-ui}
-code,textarea,.editor,.row{font:15px/1.65 ui-monospace,monospace}
-code{color:#046356}
-details{border-top:1px solid #dee4e9;padding:14px 0}
-summary{font-weight:600;cursor:pointer}
-p{margin:12px 0 18px}
-details p{font-size:15px;margin-bottom:0}
-.example{background:#edf6f2;padding:14px 16px;border-radius:9px;margin:22px 0}
-.example code{display:block;margin-top:3px}
-.bar{padding:14px 20px;font-weight:600;font-size:14px}
-.editor{padding:20px;background:#162235;color:#edf3f8;overflow-wrap:anywhere}
-.editor b{color:#86dccc;font-weight:500}
-textarea{color:#fff;background:#23334b;border:1px solid #679e9c;display:block;width:100%;font-size:16px;border-radius:7px;padding:9px 12px;resize:vertical;margin:6px 0}
-label{display:block;margin:10px 0 0 20px}
-button{border:0;border-radius:8px;background:#08705a;color:white;font:600 15px system-ui;padding:12px 20px;cursor:pointer}
-button:hover{background:#075140}
-.row{padding:10px 20px;border-top:1px solid #dfe4ea;font-size:14px}
-.good{color:#036754}.bad{color:#ac301c}
-.row small{flex-basis:100%;overflow-wrap:anywhere}
-.output{border-top:1px solid #dfe4ea}
-@media(max-width:760px){.layout{grid-template-columns:1fr}main{padding:18px 12px}article{padding:18px}header{margin:0 0 16px}}
-</style>
-</head>
-<body>
-<main>
-<header><strong><span>&gt;_</span> Go Sandbox</strong><small>Local practice &nbsp; / &nbsp; 01 &nbsp; / &nbsp; APIs</small></header>
-<div class="layout">
-<article>
-<div class="tag">Cursor pagination</div>
-<h1>Keep every event</h1>
-<p>Events are sorted by block number, then by log index, both ascending. A page ends at cursor <code>c</code>.</p>
-<p>Write the return expression for <code>After</code>. Include event <code>e</code> only if it comes strictly after <code>c</code>.</p>
-<div class="example"><small>Last event on page one</small><code>100:3</code><small>Expected on page two</small><code>100:7 &nbsp; 102:0</code></div>
-<details><summary>Why use two fields?</summary><p>A block can contain many logs. If a page ends halfway through a block, advancing to the next block skips the remaining logs.</p></details>
-<details><summary>Hint</summary><p>Consider a later block and a later index in the same block separately. Join the two conditions with OR.</p></details>
-<details><summary>Interview follow-up</summary><p>Which database index would support this ordering? What happens if an event arrives after the reader has already passed its position?</p></details>
-</article>
-<form action="/" method="post">
-<div class="bar">cursor.go <small>Go · expression only</small></div>
-<div class="editor">
-<b>type</b> Cursor <b>struct</b> { Block, Index int }<br><br>
-<b>func</b> After(e, c Cursor) bool {
-<label for="input"><b>return</b>
-<textarea id="input" name="input" rows="3" maxlength="400" spellcheck="false" autocapitalize="off" required>{{.Input}}</textarea>
-</label>}
-</div>
-<div class="bar"><small>Comparisons, &amp;&amp;, || and parentheses</small><button type="submit">▶ Run tests</button></div>
-<section class="output" aria-live="polite">
-<div class="bar">Test results {{if .Rows}}<span>{{.Passed}}/{{len .Rows}} passed</span>{{end}}</div>
-{{if .Error}}<div class="row bad">{{.Error}}</div>
-{{else if .Rows}}
-{{range .Rows}}<div class="row">{{.Name}}{{if .Pass}}<strong class="good">✓ Pass</strong>{{else}}<strong class="bad">× Fail</strong><small class="bad">{{.Detail}}</small>{{end}}</div>{{end}}
-{{else}}<div class="row"><small>Run the starter expression to find the missing event.</small></div>{{end}}
-</section>
-</form>
-</div>
-</main>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Go Sandbox</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/app.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="33" height="36" viewBox="0 0 34 36" fill="none" aria-hidden="true">
+          <path d="M17 2 32 10.5V26L17 34 2 26V10.5Z" fill="#53e0b1" />
+          <path
+            d="m9 13 5 5-5 5m9 0h7"
+            stroke="#0b2422"
+            stroke-width="2.8"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          /></svg
+        >Go Sandbox
+      </div>
+      <nav>
+        <button id="practice"><i data-lucide="book-open"></i>Practice</button
+        ><button id="play"><i data-lucide="square-terminal"></i>Playground</button>
+      </nav>
+      <div class="spacer"></div>
+      <button id="docker" title="Check Docker status"><span></span>Checking Docker</button>
+      <button id="settings" aria-label="Editor settings" title="Editor settings">
+        <i data-lucide="settings-2"></i>
+      </button>
+    </header>
+    <main>
+      <aside class="panel">
+        <div id="lessonbar" class="bar">
+          <button id="library">
+            <i data-lucide="list"></i>Lessons<i data-lucide="chevron-down"></i>
+          </button>
+          <div class="spacer"></div>
+          <button id="prev" aria-label="Previous lesson"><i data-lucide="chevron-left"></i></button
+          ><span id="position"></span
+          ><button id="next" aria-label="Next lesson"><i data-lucide="chevron-right"></i></button>
+        </div>
+        <div class="bar tabs" id="learnnav">
+          <button id="problem"><i data-lucide="file-text"></i>Problem</button>
+          <button id="learn"><i data-lucide="book-open"></i>Learn</button>
+          <button id="history"><i data-lucide="history"></i>History</button>
+        </div>
+        <article id="content"></article>
+        <div id="course"></div>
+      </aside>
+      <section id="work">
+        <div class="panel source">
+          <div class="bar tabs" id="files">
+            <button id="file"></button
+            ><button id="tests" title="Read-only test file">
+              <i data-lucide="flask-conical"></i>solution_test.go
+            </button>
+            <div class="spacer"></div>
+            <button id="format" title="Format Go code" aria-label="Format code">
+              <i data-lucide="braces"></i>
+            </button>
+            <button id="reset" title="Reset starter code" aria-label="Reset code">
+              <i data-lucide="rotate-ccw"></i>
+            </button>
+            <button id="expand" title="Toggle focus mode" aria-label="Toggle focus mode">
+              <i data-lucide="maximize-2"></i>
+            </button>
+          </div>
+          <div id="editor"></div>
+          <div class="bar actions">
+            <span id="save" role="status"></span>
+            <div class="spacer"></div>
+            <span class="shortcut"></span>
+            <button id="run" disabled>Run tests</button>
+          </div>
+        </div>
+        <div class="panel console">
+          <div class="bar tabs" id="consolebar">
+            <button id="cases"></button>
+            <button id="output"><i data-lucide="terminal"></i>Output</button>
+            <div class="spacer"></div>
+            <span id="score" role="status"></span>
+            <button id="collapse" title="Toggle test panel" aria-label="Toggle test panel">
+              <i data-lucide="chevron-down"></i>
+            </button>
+          </div>
+          <div id="details"></div>
+        </div>
+      </section>
+    </main>
+    <dialog id="modal" aria-labelledby="dialogtitle">
+      <div class="bar">
+        <h2 id="dialogtitle"></h2>
+        <div class="spacer"></div>
+        <button id="close" aria-label="Close dialog"><i data-lucide="x"></i></button>
+      </div>
+      <div id="body"></div>
+    </dialog>
+    <div id="notice" hidden role="alert"></div>
+  </body>
 </html>

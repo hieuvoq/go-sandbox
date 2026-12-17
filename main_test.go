@@ -2,49 +2,93 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http/httptest"
-	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestLesson(t *testing.T) {
-	for _, tc := range []struct {
-		input string
-		pass  string
-	}{
-		{start, "4/5"},
-		{"e.Block > c.Block || (e.Block == c.Block && e.Index > c.Index)", "5/5"},
-	} {
-		form := url.Values{"input": {tc.input}}
-		req := httptest.NewRequest("POST", "http://"+addr+"/", strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.Header.Set("Origin", "http://"+addr)
+func TestLocalProgress(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "progress.sqlite")
+	db, err := openStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := app{db, func(_ context.Context, _ lesson, d draft) (result, error) { return result{Pass: d.Code == "pass"}, nil }, make(chan struct{}, 1)}
+	h := a.routes("127.0.0.1:8080")
+	request := func(action, code, origin string, status int) {
+		d, _ := json.Marshal(draft{Code: code})
+		req := httptest.NewRequest("POST", "http://127.0.0.1:8080/api/cursor/"+action, strings.NewReader(string(d)))
+		req.Header.Set("Origin", origin)
+		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
-		lesson(w, req)
-		if w.Code != 200 || !strings.Contains(w.Body.String(), tc.pass) {
-			t.Fatalf("want %s, got %s", tc.pass, w.Body.String())
+		h.ServeHTTP(w, req)
+		if w.Code != status {
+			t.Fatalf("%s: %d %s", action, w.Code, w.Body.String())
 		}
-		if tc.input == start && !strings.Contains(w.Body.String(), "event=100:7") {
-			t.Fatal("missing counterexample")
-		}
+	}
+	origin := "http://127.0.0.1:8080"
+	request("save", "x", "", 403)
+	request("run", "pass", "http://localhost:8888", 403)
+	request("format", "package solution\nfunc (", origin, 400)
+	request("save", strings.Repeat("x", 65537), origin, 400)
+	request("save", "draft", origin, 200)
+	request("run", "pass", origin, 200)
+	request("run", "fail", origin, 200)
+	db.Close()
+	db, err = openStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	p, err := snapshot(db)
+	if err != nil || !p["cursor"].Solved || p["cursor"].Attempts != 2 || p["cursor"].Draft.Code != "draft" || p["batch"].Solved {
+		t.Fatal(p, err)
+	}
+	list, err := history(db, "cursor")
+	if err != nil || len(list) != 2 || list[0].Draft.Code != "fail" {
+		t.Fatal(list, err)
 	}
 }
 
-func TestInvalidInput(t *testing.T) {
-	for _, s := range []string{"", "e.Block >", "e.Other == c.Index", "f()", "true", "e.Index + c.Index"} {
-		got, err := run(context.Background(), s)
-		if err != nil || got.Error == "" || len(got.Rows) != 0 {
-			t.Errorf("unexpected result for %q", s)
-		}
+func TestDocker(t *testing.T) {
+	if os.Getenv("TEST_DOCKER") != "1" {
+		t.Skip("set TEST_DOCKER=1 to run containers")
 	}
+	check := func(l lesson, d draft, pass bool, expected string) {
+		t.Helper()
+		r, err := execute(context.Background(), l, d)
+		if err != nil || r.Pass != pass || !strings.Contains(r.Output, expected) {
+			t.Fatalf("%s: %+v %v", l.ID, r, err)
+		}
+		t.Log(l.ID, r.Millis, r.Cases)
+	}
+	for _, l := range lessons[:len(lessons)-1] {
+		check(l, draft{Code: l.Starter}, false, "FAIL")
+	}
+	l := lessons[0]
+	check(l, draft{Code: strings.Replace(l.Starter, "e.Block > c.Block", "e.Block > c.Block || e.Block == c.Block && e.Index > c.Index", 1)}, true, "PASS")
+	check(l, draft{Code: "package solution\nfunc Bad("}, false, "solution.go")
+	play := lessons[len(lessons)-1]
+	check(play, draft{Code: `package main
+import ("fmt";"os")
+func main(){var s string;fmt.Scan(&s);fmt.Println(s,os.Getuid())}`, Stdin: "local"}, true, "local 65534")
+	check(play, draft{Code: `package main
+import ("os";"fmt")
+func main(){err:=os.WriteFile("/usr/local/unexpected",[]byte("hello"),0600);fmt.Println(err!=nil)}`}, true, "true")
+	check(play, draft{Code: `package main
+import "fmt"
+func main(){for {fmt.Println("repeated line")}}`}, false, "Output exceeded")
 }
 
-func TestLocalOnly(t *testing.T) {
-	req := httptest.NewRequest("POST", "http://"+addr+"/", nil)
-	w := httptest.NewRecorder()
-	lesson(w, req)
-	if w.Code != 403 {
-		t.Fatal(w.Code)
+func TestReportDoesNotTreatMissingTestsAsSuccess(t *testing.T) {
+	states, output := testReport(`{"Action":"output","Output":"Hello"}
+{"Action":"pass","Test":"TestCase1"}
+{"Action":"skip","Test":"TestCase2"}
+{"Action":"pass"}`, 3)
+	if output != "Hello" || states[0] != "pass" || states[1] != "" || states[2] != "" {
+		t.Fatal(states, output)
 	}
 }

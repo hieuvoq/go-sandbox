@@ -1,46 +1,50 @@
 # Go Sandbox
 
-Practice a backend problem in your browser and get feedback from real Go tests. This first lesson covers cursor pagination across multiple events in the same block.
+Practice Go backend exercises in Monaco Editor or run a small program in the Playground. Go Sandbox is a local, single-user app with a Go server, a disposable Docker container per run and SQLite for drafts and progress.
 
-## Run locally
+![The cursor pagination exercise in Go Sandbox](docs/practice.png)
 
-Install Go 1.22 or newer, then run the following commands.
+## Start
+
+Install Go 1.22 or newer with CGO and a C compiler, Node.js 20 or newer with npm, Make, and Docker with a running local Linux engine. On macOS, start Docker Desktop first.
 
 ```sh
 git clone https://github.com/hieuvoq/go-sandbox.git
 cd go-sandbox
-go run .
+make setup
+make run
 ```
 
-Open [127.0.0.1:8080](http://127.0.0.1:8080) and click **Run tests**. The starter expression passes four of five cases. Use the failing event to refine the predicate. The first run may take longer while Go builds its standard library cache.
+Open [127.0.0.1:8080](http://127.0.0.1:8080). Use the numeric address, as the server checks the host and origin. To change the port or use a separate database, run `go run . -port 8081 -db ./practice.sqlite`. Stop with Ctrl+C.
 
-The app uses the Go standard library. It needs no database, Docker daemon, browser extension or account. Stop it with Ctrl+C. Answers are kept in the submitted form for the current page only.
+Setup builds the runner, downloads dependencies and bundles the UI. After setup, the app runs without a CDN or an external API. Rebuild the UI with `make ui` after editing the frontend, then restart Go. Run `make image` after changing the Dockerfile or runner script. If the image is missing or Docker is stopped, drafts and lessons still work. Click the Docker indicator to check again.
 
-## Exercise
+## Practice
 
-The stream is ordered by block and then log index. The first page ends at `100:3`. Decide which events belong after that cursor.
+Choose **Lessons** to switch between cursor pagination, event deduplication, batching, checkpoint recovery, sliding window rate limiting and merging backfill ranges. Open **Learn** for the concept and interview follow-up. **History** shows the last 20 saved runs for the selected lesson. Open a run to review its code and output, or restore it into the editor.
 
-| Event | Include? | Reason |
-| --- | --- | --- |
-| 102:0 | Yes | Later block |
-| 100:7 | Yes | Later log in the same block |
-| 100:3 | No | Already returned |
-| 100:2 | No | Earlier log |
-| 99:8 | No | Earlier block |
+1. Edit the full solution file. Keep the supplied package name and function signature. The test file is read-only.
+2. Run tests with **Ctrl+Enter** or **Cmd+Enter**. The starter cursor code passes four of five cases. Inspect the failing input, adjust the comparison and run again.
+3. A passing run marks the lesson solved. Later experiments and resetting the draft preserve that achievement. These checks are for practice, not tamper-proof grading.
 
-Enter the expression after `return`. Use `e.Block`, `e.Index`, `c.Block` and `c.Index` with comparison operators, parentheses, `&&` and `||`. Keep the expression on one line or break after an operator. Think of a sixth case that would expose a shortcut in your solution.
+In **Playground**, write a single-file Go program with `package main`. Provide optional standard input and select **Run code**. Output includes compiler diagnostics and stderr. The braces button formats code with the host Go formatter. The programs and tests themselves only execute in Docker.
 
-## How it works
+## Data and limits
 
-[The handler](main.go) parses the expression, rebuilds it from allowed fields and operators, and inserts the result into a fixed [test suite](cursor_test.go.txt). The server runs `go test -json` in a temporary directory and renders individual results. It accepts one run at a time with a 45-second deadline and binds to the loopback address.
+The default database is `go-sandbox/progress.sqlite` inside the OS user configuration folder, typically `~/Library/Application Support` on macOS. The startup log prints its path. SQLite stores code, stdin, run output and timestamps in plain text. Avoid entering secrets. Drafts autosave after a brief pause. Wait for **Saved locally** before closing. The last selected lesson and editor preferences use browser storage. Use one tab per course to avoid conflicting draft edits.
 
-This is a single-user local teaching app. It does not provide OS-level isolation or accept arbitrary Go programs. Keep it local. A future full-code editor would need an isolated runner before accepting untrusted submissions.
+Each run uses the Go 1.25 standard library with CGO and module downloads disabled. The app sends fixed filenames through stdin, with no host directory or Docker socket mounted inside. The container runs as UID 65534, with no network, a read-only root, a disposable 384 MiB tmpfs, all capabilities dropped and no new privileges. Limits are 2 CPUs, 768 MiB RAM, 96 processes, 64 KiB source, 16 KiB input and 96 KiB runner output. Only one run is active at a time. The host allows 18 seconds including compilation. Practice tests also have a four-second test timeout.
+
+Keep the server on loopback. Use the app for your own practice. Do not expose it as a multi-user execution service. See the Docker documentation for [run options](https://docs.docker.com/reference/cli/docker/container/run/) and [resource constraints](https://docs.docker.com/engine/containers/resource_constraints/).
 
 ## Development
 
 ```sh
-go test -race ./...
-go vet ./...
+make test          # Go tests with race detection, then go vet
+make test-docker   # Live container tests, including compilation errors and output limit
 ```
 
-[Tests](main_test.go) exercise the form handler, the starter and complete predicates, invalid input and the local origin check. Next steps include additional lessons on deadlines and worker pools, an isolated runner for full functions and local progress tracking.
+- [lessons.go](lessons.go) defines lessons and builds the test suite from examples.
+- [runner.go](runner.go) and [sandbox](sandbox) run programs and collect test events.
+- [store.go](store.go) handles SQLite. [main.go](main.go) serves the API and embedded UI.
+- [web/src](web/src) contains the frontend. [The build](web/build.mjs) packages Monaco, its worker, Lucide icons and local fonts. Generated assets stay outside Git.
