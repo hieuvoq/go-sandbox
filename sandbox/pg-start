@@ -1,0 +1,8 @@
+#!/bin/sh
+# Start this run's private PostgreSQL: socket /tmp, user lab, no TCP.
+set -eu
+if [ ! -d /tmp/pg ]; then
+    cp -R /pgtemplate /tmp/pg
+    chmod 700 /tmp/pg
+fi
+pg_ctl -D /tmp/pg status >/dev/null 2>&1 || pg_ctl -D /tmp/pg -l /tmp/pg.log -w -s start

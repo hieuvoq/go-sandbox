@@ -1,4 +1,4 @@
-.PHONY: setup image ui run test test-docker
+.PHONY: setup image ui run test test-docker prune
 
 setup: image
 	npm ci --no-fund --no-audit
@@ -6,7 +6,7 @@ setup: image
 	go mod download
 
 image:
-	docker build -t go-sandbox-runner:v2 ./sandbox
+	docker build -t go-sandbox-runner:v3 ./sandbox
 
 ui:
 	npm run build
@@ -20,3 +20,6 @@ test:
 
 test-docker:
 	TEST_DOCKER=1 go test -count=1 -v ./...
+
+prune:
+	docker image rm go-sandbox-runner:v1 go-sandbox-runner:v2 2>/dev/null || true

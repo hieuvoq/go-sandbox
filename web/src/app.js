@@ -360,10 +360,37 @@ async function roadmapPicker() {
 }
 
 function paragraphs(s) {
+  // Fenced code keeps its blank lines and indentation; other text splits on blank lines.
   return esc(s)
-    .split(/\n\n+/)
-    .map((t) => (/^#{1,5} /.test(t) ? '<h3>' + t.replace(/^#+ /, '') + '</h3>' : '<p>' + t + '</p>'))
+    .split(/^```[^\n]*\n([\s\S]*?)^```$/m)
+    .map((part, i) =>
+      i % 2
+        ? '<pre>' + part.replace(/\n$/, '') + '</pre>'
+        : part
+            .split(/\n\n+/)
+            .filter((t) => t.trim())
+            .map((t) =>
+              /^#{1,5} /.test(t)
+                ? '<h3>' + t.replace(/^#+ /, '') + '</h3>'
+                : t.split('\n').every((l) => l.startsWith('|'))
+                  ? table(t)
+                  : '<p>' + t + '</p>'
+            )
+            .join('')
+    )
     .join('')
+}
+// A Markdown pipe table: first row is the header, the |---| row is dropped.
+function table(t) {
+  const rows = t
+    .split('\n')
+    .filter((l) => !/^\|[\s:|-]+\|?$/.test(l))
+    .map((l) => l.replace(/^\||\|$/g, '').split('|'))
+  const cells = (r, tag) => r.map((c) => `<${tag}>${c.trim()}</${tag}>`).join('')
+  return `<table class="md"><tr>${cells(rows[0], 'th')}</tr>${rows
+    .slice(1)
+    .map((r) => `<tr>${cells(r, 'td')}</tr>`)
+    .join('')}</table>`
 }
 function showWeek(l, name, area) {
   const p = progress[l.ID],

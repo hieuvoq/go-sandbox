@@ -33,7 +33,7 @@ In **Playground**, write a single-file Go program with `package main`. Provide o
 
 The default database is `go-sandbox/progress.sqlite` inside the OS user configuration folder, typically `~/Library/Application Support` on macOS. The startup log prints its path. SQLite stores code, stdin, run output and timestamps in plain text. Avoid entering secrets. Drafts autosave after a brief pause. Wait for **Saved locally** before closing. The last selected lesson and editor preferences use browser storage. Use one tab per course to avoid conflicting draft edits.
 
-Each run uses the Go 1.25 standard library with CGO and module downloads disabled. The app sends fixed filenames through stdin, with no host directory or Docker socket mounted inside. The container runs as UID 65534, with no network, a read-only root, a disposable 384 MiB tmpfs, all capabilities dropped and no new privileges. Limits are 2 CPUs, 768 MiB RAM, 96 processes, 64 KiB source, 16 KiB input and 96 KiB runner output. Only one run is active at a time. The host allows 18 seconds including compilation. Practice tests also have a four-second test timeout.
+Each run uses the Go 1.25 standard library with CGO and module downloads disabled, so the race detector is not available inside the runner. The app sends fixed filenames through stdin, with no host directory or Docker socket mounted inside. The container runs as UID 65534, with no network, a read-only root, a disposable 384 MiB tmpfs, all capabilities dropped and no new privileges. Limits are 2 CPUs, 768 MiB RAM, 96 processes, 64 KiB source, 16 KiB input and 96 KiB runner output. Only one run is active at a time. The host allows 18 seconds including compilation. Practice tests also have a four-second test timeout.
 
 Keep the server on loopback. Use the app for your own practice. Do not expose it as a multi-user execution service. See the Docker documentation for [run options](https://docs.docker.com/reference/cli/docker/container/run/) and [resource constraints](https://docs.docker.com/engine/containers/resource_constraints/).
 
@@ -51,7 +51,9 @@ make test-docker   # Live container tests, including compilation errors and outp
 
 ## Optional local roadmap
 
-To upgrade an existing installation, run `make image ui` and restart. The v2 runner includes the SQLite CLI for exercises that use an in-memory database.
+To upgrade an existing installation, run `make image ui` and restart. `make prune` removes the older v1 and v2 runner images.
+
+The v3 runner includes the SQLite CLI and PostgreSQL 17 with the `dblink` extension. A test that needs PostgreSQL runs `pg-start`, which copies a prepared cluster into the run's tmpfs and starts it in about 0.2 seconds. It listens only on the Unix socket in `/tmp` and accepts the user `lab` without a password. Use `psql -h /tmp -U lab`, and create a database per case for isolation; new databases already have `dblink`, so one script can drive a second session to show lock waits and serialization failures. The server and its data disappear with the container. Tests that do not call `pg-start` pay nothing.
 
 Run `go run . -course /absolute/path/to/course.local.json` to enable **Roadmap**. For a persistent setting, put the absolute filename on one line in `go-sandbox/course.path` under the OS user configuration folder. Restart after changing the file. Use `go run . -course off` to ignore this setting. With no configuration, the app offers the built-in lessons and Playground.
 

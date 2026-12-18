@@ -82,6 +82,14 @@ func main(){err:=os.WriteFile("/usr/local/unexpected",[]byte("hello"),0600);fmt.
 	check(play, draft{Code: `package main
 import "fmt"
 func main(){for {fmt.Println("repeated line")}}`}, false, "Output exceeded")
+	check(play, draft{Code: `package main
+import ("fmt";"os/exec")
+func main(){
+	if out, err := exec.Command("pg-start").CombinedOutput(); err != nil { fmt.Println(string(out)); return }
+	out, err := exec.Command("psql", "-XAtq", "-h", "/tmp", "-U", "lab", "-d", "template1", "-c",
+		"SELECT current_setting('server_version_num')::int/10000, extname FROM pg_extension WHERE extname='dblink'").CombinedOutput()
+	fmt.Print(string(out), err)
+}`}, true, "17|dblink")
 }
 
 func TestReportDoesNotTreatMissingTestsAsSuccess(t *testing.T) {
