@@ -1,8 +1,10 @@
 import './interview.css'
+import { dailyPanel, displayDate, planBadge } from './daily'
 
 export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh, onRate, back }) {
   const { Weeks, Rubric } = data.course
-  const scores = new Map(Object.entries(data.ratings || {}))
+  let plan = data.schedule
+  let scores = new Map(Object.entries(data.ratings || {}))
   const cards = Weeks.flatMap((w, week) => (w.Questions || []).map((q) => ({ ...q, week })))
   const rated = (q) => scores.has(q.ID)
   const weak = (q) => rated(q) && scores.get(q.ID) < 3
@@ -13,10 +15,27 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
     ['Needs work', weak],
     ['★ Priority', (q) => q.Priority],
   ]
+  const todayMode = filters.length
+  filters.push(['Today', (q) => plan.Queue.includes(q.ID)])
+  filters.push(['Due now', (q) => plan.Due[q.ID] <= plan.Today])
   const drafts = new Map()
+  let refreshOpen
+  function showDaily() {
+    planBadge(plan)
+    dailyPanel(plan, cards, (today, id) => open(-1, today ? todayMode : 0, id))
+  }
+
+  function update(data) {
+    plan = data.schedule
+    scores = new Map(Object.entries(data.ratings))
+    showDaily()
+    onRate()
+    refreshOpen?.()
+  }
+
   let busy = false
 
-  function open(week = -1) {
+  function open(week = -1, initialMode = 0, initialID) {
     dialog(
       'Interview practice',
       `
@@ -33,8 +52,8 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
         <select id="deckFilter" aria-label="Filter questions"></select>
       </div>
       <section id="deckStats"></section>
-      <div id="cardArea"></div>
-      <div id="deckNotice" role="status"></div>`,
+      <div id="deckNotice" role="status"></div>
+      <div id="cardArea"></div>`,
       'interview'
     )
     $('toRoad').onclick = back
@@ -46,7 +65,7 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
       matches,
       revealed = false
 
-    function render(id) {
+    function render(id, mode = +filter.value) {
       const scope = cards.filter((q) => +select.value === -1 || q.week === +select.value)
       const done = scope.filter(rated)
       const mean = done.length
@@ -57,7 +76,7 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
           (100 * done.length) / (scope.length || 1)
         }%"></div></div>
         <div>Average <b>${mean} / 5</b></div><span>${scope.filter(weak).length} need work</span>`
-      const mode = +filter.value
+      const daily = mode === todayMode || mode === todayMode + 1
       filter.innerHTML = filters
         .map(
           ([title, fn], i) => `<option value="${i}">${title} (${scope.filter(fn).length})</option>`
@@ -65,15 +84,27 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
         .join('')
       filter.value = mode
       matches = scope.filter(filters[mode][1])
-      const q = matches.find((q) => q.ID === id) || matches.find((q) => !rated(q)) || matches[0]
+      if (daily) {
+        const position = new Map(plan.Queue.map((id, i) => [id, i]))
+        matches.sort((a, b) => position.get(a.ID) - position.get(b.ID))
+      }
+      const q =
+        matches.find((q) => q.ID === id) || (!daily && matches.find((q) => !rated(q))) || matches[0]
       if (active !== q) {
         revealed = false
         $('body').scrollTop = 0
       }
       active = q
       if (!q) {
-        area.innerHTML =
-          '<p>No questions match this filter.</p><button id="resetDeck">Show all questions</button>'
+        const next = scope
+          .map((q) => plan.Due[q.ID])
+          .filter((d) => d > plan.Today)
+          .sort()[0]
+        const message = daily
+          ? 'No more questions due in this selection.' +
+            (next ? ' Next review · ' + displayDate(next) : '')
+          : 'No questions match this filter.'
+        area.innerHTML = `<p>${message}</p><button id="resetDeck">Show all questions</button>`
         $('resetDeck').onclick = () => {
           filter.value = 0
           render()
@@ -82,6 +113,14 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
       }
       const index = matches.indexOf(q)
       const score = scores.get(q.ID)
+      const due = plan.Due[q.ID]
+      const timing = !due
+        ? 'New'
+        : due === plan.Today
+        ? 'Due today'
+        : due < plan.Today
+        ? 'Overdue · ' + displayDate(due)
+        : 'Next · ' + displayDate(due)
       const labels = [q.Category, q.Level].filter(Boolean).map(esc).join(' · ')
       area.innerHTML = `
         <div class="deckNav">
@@ -106,6 +145,7 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
         <section class="flash">
           <div class="cardMeta"><b>W${String(q.week + 1).padStart(2, '0')} · ${esc(q.ID)}</b>
             ${q.Priority ? '<span>★ Priority</span>' : ''}${labels}
+            <time class="${due && due <= plan.Today ? 'due' : ''}">${timing}</time>
             <strong>${rated(q) ? score + ' / 5' : 'Unrated'}</strong>
           </div>
           <h3>${esc(q.Prompt)}</h3>
@@ -171,15 +211,19 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
         btn.disabled = true
       })
       try {
-        const result = await api('course/ratings', { ID: q.ID, Score: score })
-        scores.set(q.ID, result)
-        notice.textContent = `${q.ID} · ${result} / 5 saved locally`
-        onRate()
+        const result = await api('course/ratings?schedule=1', { ID: q.ID, Score: score })
+        notice.textContent = `${q.ID} · ${score} / 5 saved · Next review ${displayDate(
+          result.schedule.Due[q.ID]
+        )}`
+        update(result)
       } catch (err) {
         notice.textContent = err.message
       } finally {
         busy = false
-        if (area.isConnected) render(active?.ID)
+        if (area.isConnected)
+          area.querySelectorAll('[data-rate]').forEach((btn) => {
+            btn.disabled = false
+          })
       }
     }
 
@@ -188,8 +232,11 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
       revealed = false
       render()
     }
-    render()
+    refreshOpen = () => {
+      if (area.isConnected && $('modal').open) render(active?.ID)
+    }
+    render(initialID, initialMode)
   }
 
-  return { open, summary, cards }
+  return { open, summary, cards, showDaily, update }
 }

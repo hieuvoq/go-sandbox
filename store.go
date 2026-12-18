@@ -31,6 +31,10 @@ func openStore(path string) (*sql.DB, error) {
  CREATE TABLE IF NOT EXISTS ratings(
  course TEXT NOT NULL, question TEXT NOT NULL, score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 5),
  PRIMARY KEY(course, question));
+ CREATE TABLE IF NOT EXISTS review_schedule(
+ course TEXT NOT NULL, question TEXT NOT NULL, introduced TEXT NOT NULL, reviewed TEXT NOT NULL,
+ due TEXT NOT NULL, base_days INTEGER NOT NULL, days INTEGER NOT NULL,
+ PRIMARY KEY(course, question));
  CREATE TABLE IF NOT EXISTS reviews(lesson TEXT PRIMARY KEY, done INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS drafts(lesson TEXT PRIMARY KEY, code TEXT NOT NULL, stdin TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, lesson TEXT NOT NULL, created INTEGER NOT NULL,
@@ -105,29 +109,4 @@ func snapshot(db *sql.DB, lessons []lesson) (map[string]progress, error) {
 		out[l.ID] = p
 	}
 	return out, nil
-}
-
-func saveRating(db *sql.DB, slug, id string, score int) error {
-	_, err := db.Exec("INSERT OR REPLACE INTO ratings(course,question,score) VALUES(?,?,?)", slug, id, score)
-	return err
-}
-
-func ratings(db *sql.DB, c *course) (map[string]int, error) {
-	scores := make(map[string]int)
-	rows, err := db.Query("SELECT question,score FROM ratings WHERE course=?", c.Slug)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		var score int
-		if err := rows.Scan(&id, &score); err != nil {
-			return nil, err
-		}
-		if c.questionIDs[id] {
-			scores[id] = score
-		}
-	}
-	return scores, rows.Err()
 }

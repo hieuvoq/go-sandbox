@@ -121,7 +121,13 @@ func (a *app) rate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid question or score", http.StatusBadRequest)
 		return
 	}
-	err = saveRating(a.db, a.course.Slug, data.ID, *data.Score)
+	now := time.Now()
+	err = saveRating(a.db, a.course.Slug, data.ID, *data.Score, now)
+	if err == nil && r.URL.Query().Get("schedule") == "1" {
+		plan, err := loadPlan(a.db, a.course, now)
+		reply(w, plan, err)
+		return
+	}
 	reply(w, *data.Score, err)
 }
 
@@ -132,6 +138,14 @@ func (a *app) routes(addr string) http.Handler {
 		reply(w, map[string]any{"lessons": lessons, "progress": p, "hasCourse": a.course != nil}, err)
 	})
 	mux.HandleFunc("POST /api/course/ratings", a.rate)
+	mux.HandleFunc("GET /api/course/schedule", func(w http.ResponseWriter, r *http.Request) {
+		if a.course == nil {
+			http.NotFound(w, r)
+			return
+		}
+		plan, err := loadPlan(a.db, a.course, time.Now())
+		reply(w, plan, err)
+	})
 	mux.HandleFunc("GET /api/course", func(w http.ResponseWriter, r *http.Request) {
 		if a.course == nil {
 			http.NotFound(w, r)
@@ -142,8 +156,8 @@ func (a *app) routes(addr string) http.Handler {
 			reply(w, nil, err)
 			return
 		}
-		scores, err := ratings(a.db, a.course)
-		reply(w, map[string]any{"course": a.course, "progress": p, "ratings": scores}, err)
+		plan, err := loadPlan(a.db, a.course, time.Now())
+		reply(w, map[string]any{"course": a.course, "progress": p, "ratings": plan.Ratings, "schedule": plan.Schedule}, err)
 	})
 	mux.HandleFunc("GET /api/docker", func(w http.ResponseWriter, r *http.Request) { reply(w, dockerReady(r.Context()), nil) })
 	mux.HandleFunc("GET /api/{id}/history", a.api)

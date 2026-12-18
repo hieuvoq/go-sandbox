@@ -35,6 +35,7 @@ import {
   Circle,
 } from 'lucide'
 import './app.css'
+import { planBadge, watchDay } from './daily'
 import { interview } from './interview'
 
 const $ = (id) => document.getElementById(id)
@@ -340,9 +341,12 @@ async function roadmapPicker() {
     )}${icon('arrow-right')}</button>
  </div><div class="track"><div style="width:${
    (100 * solved) / all.length
- }%"></div></div><div class="stages">${sections}</div>`,
+ }%"></div></div>
+ ${deck.cards.length ? '<section id="dailyPanel"></section>' : ''}
+ <div class="stages">${sections}</div>`,
     'road'
   )
+  deck.showDaily()
   if ($('allCards')) $('allCards').onclick = () => deck.open()
   $('body')
     .querySelectorAll('[data-week]')
@@ -845,6 +849,12 @@ async function init() {
   progress = data.progress
   $('roadmap').hidden = !data.hasCourse
   document.body.classList.toggle('hasCourse', data.hasCourse)
+  if (data.hasCourse) {
+    watchDay(api, (plan) => {
+      if (deck) deck.update(plan)
+      else planBadge(plan.schedule)
+    }, notice)
+  }
   const last = localStorage.getItem('go.lesson') || ''
   if (data.hasCourse && last.startsWith('course.')) {
     try {

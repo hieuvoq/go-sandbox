@@ -74,3 +74,11 @@ A week can also include a `Questions` array. Each item requires a stable course-
 Select **Interview** in Roadmap for the whole course, or **Interview practice** on a week's Problem or Learn tab. Answer aloud or use the scratchpad, reveal the answer and rate yourself from 0 to 5. The **Needs work** filter selects scores below 3. Unrated questions are separate and excluded from the average.
 
 Scratchpad text stays in page memory until reload. SQLite keeps the latest score under the course slug and question ID, independent of code results and weekly reviews. Reassigning a question to another week preserves its score. Keep prompts, answers and readings in the external pack.
+
+### Daily review
+
+Open **Roadmap → Review today**. Select the date heading to see today's questions or a weekday to preview scheduled reviews in the next seven days. **Today** includes overdue questions, questions due now and up to two new ones in course order. **Due now** excludes new ones. The forecast counts scheduled reviews only. Rate a card anywhere to update its date. The daily counter counts distinct cards rated today.
+
+The scheduler uses local calendar dates. A first score of 0, 1, 2, 3, 4 or 5 schedules the next review in 1, 1, 2, 3, 5 or 7 days respectively. Subsequent scores of 3–5 multiply the previous due interval by 1.5, 2 or 2.5, rounded up, with the first interval as a minimum and 90 days as a maximum. Scores below 3 restart at the short interval. Early reviews and same-day edits recalculate from the same base without an extra growth step.
+
+Existing scores without a review date are due immediately. Unrated cards stay available in the weekly list and do not become overdue. SQLite updates the score and review date together. The app refreshes the plan on a date change or on return after sleep. No background service or external calendar is required.
