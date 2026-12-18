@@ -66,3 +66,11 @@ Use a trusted JSON file under 12 MiB. See [course.go](course.go), [lessons.go](l
 - Supply Go files in `package solution`. Each case contains display strings `Name`, `Input` and `Want`. Define matching Go tests `TestCase1`, `TestCase2` and so on, in order.
 
 Keep the course outside this repository, the web bundle and Docker build context. The browser receives the pack, including tests, from the local server. Keep reference answers separate. Any local client able to access the API can read course data. There is no sign-in or encryption at rest. Never forward this port or use an untrusted machine.
+
+### Interview practice
+
+A week can also include a `Questions` array. Each item requires a stable course-wide `ID`, a `Prompt` and an `Answer`. Use 1–64 letters (ASCII), digits, hyphens or underscores, starting with a letter or digit. Optional fields are `Category`, `Level`, `Detail` (extended reading) and `Priority` (boolean). A course can provide a `Rubric` array of six labels in score order.
+
+Select **Interview** in Roadmap for the whole course, or **Interview practice** on a week's Problem or Learn tab. Answer aloud or use the scratchpad, reveal the answer and rate yourself from 0 to 5. The **Needs work** filter selects scores below 3. Unrated questions are separate and excluded from the average.
+
+Scratchpad text stays in page memory until reload. SQLite keeps the latest score under the course slug and question ID, independent of code results and weekly reviews. Reassigning a question to another week preserves its score. Keep prompts, answers and readings in the external pack.

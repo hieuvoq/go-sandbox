@@ -1,0 +1,195 @@
+import './interview.css'
+
+export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh, onRate, back }) {
+  const { Weeks, Rubric } = data.course
+  const scores = new Map(Object.entries(data.ratings || {}))
+  const cards = Weeks.flatMap((w, week) => (w.Questions || []).map((q) => ({ ...q, week })))
+  const rated = (q) => scores.has(q.ID)
+  const weak = (q) => rated(q) && scores.get(q.ID) < 3
+  const summary = (list) => `${list.filter(rated).length} / ${list.length}`
+  const filters = [
+    ['All questions', () => true],
+    ['Unrated', (q) => !rated(q)],
+    ['Needs work', weak],
+    ['★ Priority', (q) => q.Priority],
+  ]
+  const drafts = new Map()
+  let busy = false
+
+  function open(week = -1) {
+    dialog(
+      'Interview practice',
+      `
+      <div class="deckTools">
+        <button id="toRoad">${icon('chevron-left')} Roadmap</button>
+        <select aria-label="Select week" id="deckWeek"><option value="-1">All weeks</option>
+          ${Weeks.map(
+            (w, i) =>
+              `<option value="${i}">Week ${String(i + 1).padStart(2, '0')} · ${esc(
+                w.Title
+              )}</option>`
+          ).join('')}
+        </select>
+        <select id="deckFilter" aria-label="Filter questions"></select>
+      </div>
+      <section id="deckStats"></section>
+      <div id="cardArea"></div>
+      <div id="deckNotice" role="status"></div>`,
+      'interview'
+    )
+    $('toRoad').onclick = back
+    const select = $('deckWeek'),
+      filter = $('deckFilter'),
+      area = $('cardArea')
+    select.value = week
+    let active,
+      matches,
+      revealed = false
+
+    function render(id) {
+      const scope = cards.filter((q) => +select.value === -1 || q.week === +select.value)
+      const done = scope.filter(rated)
+      const mean = done.length
+        ? (done.reduce((sum, q) => sum + scores.get(q.ID), 0) / done.length).toFixed(1)
+        : '–'
+      $('deckStats').innerHTML = `<div><b>${summary(scope)}</b> rated</div>
+        <div class="track"><div style="width:${
+          (100 * done.length) / (scope.length || 1)
+        }%"></div></div>
+        <div>Average <b>${mean} / 5</b></div><span>${scope.filter(weak).length} need work</span>`
+      const mode = +filter.value
+      filter.innerHTML = filters
+        .map(
+          ([title, fn], i) => `<option value="${i}">${title} (${scope.filter(fn).length})</option>`
+        )
+        .join('')
+      filter.value = mode
+      matches = scope.filter(filters[mode][1])
+      const q = matches.find((q) => q.ID === id) || matches.find((q) => !rated(q)) || matches[0]
+      if (active !== q) {
+        revealed = false
+        $('body').scrollTop = 0
+      }
+      active = q
+      if (!q) {
+        area.innerHTML =
+          '<p>No questions match this filter.</p><button id="resetDeck">Show all questions</button>'
+        $('resetDeck').onclick = () => {
+          filter.value = 0
+          render()
+        }
+        return
+      }
+      const index = matches.indexOf(q)
+      const score = scores.get(q.ID)
+      const labels = [q.Category, q.Level].filter(Boolean).map(esc).join(' · ')
+      area.innerHTML = `
+        <div class="deckNav">
+          <button id="cardPrev" aria-label="Previous question" ${!index ? 'disabled' : ''}>${icon(
+        'chevron-left'
+      )}</button>
+          <select id="cardIndex" aria-label="Jump to question">
+            ${matches
+              .map(
+                (item, i) =>
+                  `<option value="${i}">${i + 1}. ${item.Priority ? '★ ' : ''}${esc(item.ID)} ${
+                    rated(item) ? '(' + scores.get(item.ID) + '/5)' : ''
+                  } · ${esc(item.Prompt)}</option>`
+              )
+              .join('')}
+          </select>
+          <small>${index + 1} / ${matches.length}</small>
+          <button id="cardNext" aria-label="Next question" ${
+            index === matches.length - 1 ? 'disabled' : ''
+          }>${icon('chevron-right')}</button>
+        </div>
+        <section class="flash">
+          <div class="cardMeta"><b>W${String(q.week + 1).padStart(2, '0')} · ${esc(q.ID)}</b>
+            ${q.Priority ? '<span>★ Priority</span>' : ''}${labels}
+            <strong>${rated(q) ? score + ' / 5' : 'Unrated'}</strong>
+          </div>
+          <h3>${esc(q.Prompt)}</h3>
+          <textarea id="scratch" rows="3" aria-label="Practice answer" spellcheck="false" autocomplete="off"
+            placeholder="Answer aloud or jot down a reply here. Notes clear on reload."></textarea>
+          <button id="flip" aria-expanded="${revealed}">${
+        revealed ? 'Hide answer' : 'Show answer'
+      } ${icon(revealed ? 'chevron-down' : 'arrow-right')}</button>
+          <div id="reference" ${revealed ? '' : 'hidden'}>
+            <div class="shortAnswer">${paragraphs(q.Answer)}</div>
+            ${
+              q.Detail
+                ? `<details><summary>Full reading</summary>${paragraphs(q.Detail)}</details>`
+                : ''
+            }
+            <h4>Rate your answer</h4>
+            <div class="scale">${Array.from(
+              { length: 6 },
+              (_, i) =>
+                `<button data-rate="${i}" aria-pressed="${i === score}"><b>${i}</b>${esc(
+                  Rubric?.[i] || ''
+                )}</button>`
+            ).join('')}
+            </div>
+            ${
+              index + 1 < matches.length
+                ? `<button id="advance">Next question ${icon('arrow-right')}</button>`
+                : ''
+            }
+          </div>
+        </section>`
+      $('cardIndex').value = index
+      $('scratch').value = drafts.get(q.ID) || ''
+      $('scratch').oninput = (e) => drafts.set(q.ID, e.target.value)
+      $('cardPrev').onclick = () => move(index - 1)
+      if ($('advance')) $('advance').onclick = () => move(index + 1)
+      $('cardNext').onclick = () => move(index + 1)
+      $('cardIndex').onchange = (e) => move(+e.target.value)
+      $('flip').onclick = () => {
+        revealed = !revealed
+        render(q.ID)
+        $('flip').focus({ preventScroll: true })
+        if (revealed) $('flip').scrollIntoView({ block: 'start' })
+      }
+      area.querySelectorAll('[data-rate]').forEach((btn) => {
+        btn.onclick = () => rate(q, +btn.dataset.rate)
+      })
+      refresh()
+    }
+
+    function move(index) {
+      $('deckNotice').textContent = ''
+      render(matches[index]?.ID)
+      $('body').scrollTop = 0
+    }
+
+    async function rate(q, score) {
+      if (busy) return
+      busy = true
+      const notice = $('deckNotice')
+      notice.textContent = 'Saving…'
+      area.querySelectorAll('[data-rate]').forEach((btn) => {
+        btn.disabled = true
+      })
+      try {
+        const result = await api('course/ratings', { ID: q.ID, Score: score })
+        scores.set(q.ID, result)
+        notice.textContent = `${q.ID} · ${result} / 5 saved locally`
+        onRate()
+      } catch (err) {
+        notice.textContent = err.message
+      } finally {
+        busy = false
+        if (area.isConnected) render(active?.ID)
+      }
+    }
+
+    select.onchange = filter.onchange = () => {
+      $('deckNotice').textContent = ''
+      revealed = false
+      render()
+    }
+    render()
+  }
+
+  return { open, summary, cards }
+}

@@ -35,6 +35,7 @@ import {
   Circle,
 } from 'lucide'
 import './app.css'
+import { interview } from './interview'
 
 const $ = (id) => document.getElementById(id)
 const icons = {
@@ -168,7 +169,7 @@ const current = () =>
   latest &&
   latest.Draft.Code === model.getValue() &&
   (!isPlay() || latest.Draft.Stdin === $('stdin').value)
-let practice, roadmap
+let practice, roadmap, deck
 const privateWeek = () => Boolean(lesson?.Stage)
 
 const pct = () => lessons.filter((l) => l.ID !== 'play' && progress[l.ID].Solved).length
@@ -263,6 +264,19 @@ async function loadRoadmap() {
   const data = await api('course')
   roadmap = data.course
   Object.assign(progress, data.progress)
+  deck = interview(data, {
+    $,
+    api,
+    dialog,
+    esc,
+    icon,
+    paragraphs,
+    refresh,
+    back: roadmapPicker,
+    onRate: () => {
+      if ($('weekStats')) $('weekStats').textContent = deck.summary(lesson.Questions)
+    },
+  })
 }
 
 async function roadmapPicker() {
@@ -298,6 +312,7 @@ async function roadmapPicker() {
        : 'Not started'
      return `<button class="weekChoice ${l.ID === lesson.ID ? 'selected' : ''}" data-week="${i}">
    <span class="num">${number(i)}</span><span>${esc(l.Title)}</span>
+   ${l.Questions?.length ? `<small class="weekStats">${deck.summary(l.Questions)}</small>` : ''}
    <span class="flag ${
      p.Solved ? 'ok' : p.Attempts || p.Draft ? 'pending' : ''
    }" aria-label="${info}" title="${info}">${icon(
@@ -313,6 +328,13 @@ async function roadmapPicker() {
     `<div class="roadhead">
  <span class="line">${icon('lock-keyhole')}Private · Local only</span>
  <span>${solved} / ${all.length} solved · ${reviewed} reviewed</span>
+ ${
+   deck.cards.length
+     ? `<button id="allCards">${icon('list-checks')} Interview · ${deck.summary(
+         deck.cards
+       )}</button>`
+     : ''
+ }
  <button data-week="${resume}" class="goWeek">${next < 0 ? 'Review' : 'Continue'} · ${number(
       resume
     )}${icon('arrow-right')}</button>
@@ -321,6 +343,7 @@ async function roadmapPicker() {
  }%"></div></div><div class="stages">${sections}</div>`,
     'road'
   )
+  if ($('allCards')) $('allCards').onclick = () => deck.open()
   $('body')
     .querySelectorAll('[data-week]')
     .forEach(
@@ -457,6 +480,14 @@ async function show(name) {
   area.scrollTop = 0
   if (privateWeek() && name !== 'history') {
     showWeek(l, name, area)
+    if (l.Questions?.length) {
+      area.querySelector('.meta').insertAdjacentHTML(
+        'afterend',
+        `<button id="weekCards">${icon('list-checks')} Interview practice
+          <span id="weekStats">${deck.summary(l.Questions)}</span>${icon('chevron-right')}</button>`
+      )
+      $('weekCards').onclick = () => deck.open(index)
+    }
     refresh()
     return
   }

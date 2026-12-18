@@ -122,3 +122,91 @@ func TestCourseDocker(t *testing.T) {
 		})
 	}
 }
+
+func TestQuestionRatings(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pack.json")
+	q := question{ID: "Item1", Prompt: "Sample prompt", Answer: "Sample explanation"}
+	entry := week{lesson: lessons[0], Stage: "Example", Questions: []question{q}}
+	pack := course{Slug: "sample", Title: "Example", Weeks: []week{entry}}
+	load := func() (*course, error) {
+		b, err := json.Marshal(pack)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(path, b, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return loadCourse(path)
+	}
+	c, err := load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second := entry
+	second.ID = "other"
+	pack.Weeks = append(pack.Weeks, second)
+	if _, err := load(); err == nil {
+		t.Fatal("duplicate question in another week")
+	}
+	pack.Weeks[1].Questions = []question{{ID: "Item2", Prompt: "Incomplete"}}
+	if _, err := load(); err == nil {
+		t.Fatal("accepted missing answer")
+	}
+	dbPath := filepath.Join(dir, "test.sqlite")
+	db, err := openStore(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := app{db: db, course: c}
+	defer func() { a.db.Close() }()
+	h := a.routes("127.0.0.1:8080")
+	request := func(route, body string, status int) string {
+		method := "GET"
+		if body != "" {
+			method = "POST"
+		}
+		req := httptest.NewRequest(method, "http://127.0.0.1:8080/api/"+route, strings.NewReader(body))
+		req.Header.Set("X-Local-Sandbox", "1")
+		req.Header.Set("Origin", "http://127.0.0.1:8080")
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != status {
+			t.Fatalf("%s got %d want %d", route, w.Code, status)
+		}
+		return w.Body.String()
+	}
+	for _, body := range []string{`{"ID":"Item1"}`, `{"ID":"Item1","Score":null}`, `{"ID":"Item1","Score":-1}`, `{"ID":"Item1","Score":6}`, `{"ID":"Item1","Score":1.2}`, `{"ID":"other","Score":3}`} {
+		request("course/ratings", body, 400)
+	}
+	check := func(want string) {
+		t.Helper()
+		if !strings.Contains(request("course", "", 200), `"ratings":`+want) {
+			t.Fatal("expected ratings", want)
+		}
+	}
+	check("{}")
+	request("course/ratings", `{"ID":"Item1","Score":0}`, 200)
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := openStore(dbPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.db = reopened
+	check(`{"Item1":0}`)
+	request("course/ratings", `{"ID":"Item1","Score":5}`, 200)
+	check(`{"Item1":5}`)
+	if state := request("state", "", 200); strings.Contains(state, q.ID) || strings.Contains(state, q.Answer) || strings.Contains(state, "ratings") {
+		t.Fatal("private data in state")
+	}
+	c.Slug = "another"
+	check("{}")
+	c.Slug = "sample"
+	delete(c.questionIDs, q.ID)
+	check("{}")
+	a.course = nil
+	request("course/ratings", `{"ID":"Item1","Score":2}`, 404)
+}

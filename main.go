@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"go/format"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
@@ -106,19 +107,43 @@ func (a *app) api(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (a *app) rate(w http.ResponseWriter, r *http.Request) {
+	if a.course == nil {
+		http.NotFound(w, r)
+		return
+	}
+	var data struct {
+		ID    string
+		Score *int
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+	if err != nil || json.Unmarshal(body, &data) != nil || !a.course.questionIDs[data.ID] || data.Score == nil || *data.Score < 0 || *data.Score > 5 {
+		http.Error(w, "Invalid question or score", http.StatusBadRequest)
+		return
+	}
+	err = saveRating(a.db, a.course.Slug, data.ID, *data.Score)
+	reply(w, *data.Score, err)
+}
+
 func (a *app) routes(addr string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		p, err := snapshot(a.db, lessons)
 		reply(w, map[string]any{"lessons": lessons, "progress": p, "hasCourse": a.course != nil}, err)
 	})
+	mux.HandleFunc("POST /api/course/ratings", a.rate)
 	mux.HandleFunc("GET /api/course", func(w http.ResponseWriter, r *http.Request) {
 		if a.course == nil {
 			http.NotFound(w, r)
 			return
 		}
 		p, err := snapshot(a.db, a.course.items())
-		reply(w, map[string]any{"course": a.course, "progress": p}, err)
+		if err != nil {
+			reply(w, nil, err)
+			return
+		}
+		scores, err := ratings(a.db, a.course)
+		reply(w, map[string]any{"course": a.course, "progress": p, "ratings": scores}, err)
 	})
 	mux.HandleFunc("GET /api/docker", func(w http.ResponseWriter, r *http.Request) { reply(w, dockerReady(r.Context()), nil) })
 	mux.HandleFunc("GET /api/{id}/history", a.api)

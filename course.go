@@ -15,16 +15,24 @@ import (
 )
 
 type reading struct{ Title, Text string }
+type question struct {
+	ID, Prompt, Answer, Category, Level, Detail string
+	Priority                                    bool
+}
 type week struct {
 	lesson
 	Stage, Plan, Review string
 	Readings            []reading
+	Questions           []question
 }
 type course struct {
 	Slug, Title string
 	Weeks       []week
+	Rubric      []string
+	questionIDs map[string]bool
 }
 
+var questionKey = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 var courseKey = regexp.MustCompile("^[a-z][a-z0-9-]{0,48}$")
 
 // Local data is deliberately separate from the embedded web distribution.
@@ -46,6 +54,10 @@ func loadCourse(path string) (*course, error) {
 	if dec.Decode(new(any)) != io.EOF || !courseKey.MatchString(pack.Slug) || pack.Title == "" || len(pack.Weeks) == 0 {
 		return nil, errors.New("invalid course metadata")
 	}
+	if len(pack.Rubric) != 0 && len(pack.Rubric) != 6 {
+		return nil, errors.New("provide one label for each score from 0 to 5")
+	}
+	pack.questionIDs = make(map[string]bool)
 	seen := map[string]bool{}
 	for i := range pack.Weeks {
 		w := &pack.Weeks[i]
@@ -53,6 +65,12 @@ func loadCourse(path string) (*course, error) {
 			return nil, fmt.Errorf("invalid or duplicate week %d", i+1)
 		}
 		seen[w.ID] = true
+		for _, q := range w.Questions {
+			if !questionKey.MatchString(q.ID) || pack.questionIDs[q.ID] || strings.TrimSpace(q.Prompt) == "" || strings.TrimSpace(q.Answer) == "" {
+				return nil, fmt.Errorf("invalid or duplicate question in week %d", i+1)
+			}
+			pack.questionIDs[q.ID] = true
+		}
 		if w.Readings == nil {
 			w.Readings = []reading{}
 		}

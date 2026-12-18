@@ -1,0 +1,225 @@
+#allCards,
+#weekCards,
+#resetDeck {
+  background: var(--soft);
+  border: 1px solid #285149;
+  padding: 8px 12px;
+  color: var(--mint);
+}
+#weekCards {
+  margin-top: 16px;
+  width: 100%;
+}
+#weekStats,
+.weekStats {
+  margin-left: auto;
+  font: 11px var(--mono);
+}
+.weekStats {
+  color: var(--dim);
+  flex-shrink: 0;
+}
+.weekChoice .weekStats + .flag {
+  margin-left: 0;
+}
+dialog.interview {
+  max-width: min(820px, 95vw);
+}
+.interview .bar {
+  padding: 12px 22px;
+}
+.interview #body {
+  max-height: 81dvh;
+  padding: 16px 22px 12px;
+}
+.deckTools,
+.deckNav,
+.cardMeta,
+#deckStats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--dim);
+  font-size: 13px;
+}
+.interview select,
+#scratch {
+  min-width: 0;
+  border: 1px solid #343b47;
+  background: #101318;
+  border-radius: 7px;
+  color: var(--fg);
+  padding: 9px;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+#deckWeek,
+#cardIndex,
+#deckStats .track {
+  flex: 1;
+}
+#deckFilter {
+  max-width: 45%;
+}
+#deckStats {
+  margin: 16px 0;
+  flex-wrap: wrap;
+}
+#deckStats b {
+  color: var(--fg);
+  font-weight: 550;
+}
+#deckStats .track {
+  margin: 0;
+}
+#deckStats span,
+.cardMeta span {
+  color: #f4bf71;
+}
+.deckNav {
+  margin-bottom: 10px;
+  gap: 6px;
+}
+#cardIndex {
+  background: var(--muted);
+  border: none;
+}
+.deckNav small {
+  white-space: nowrap;
+  margin-left: 5px;
+}
+.flash {
+  border-radius: 12px;
+  background: #111419;
+  border: 1px solid var(--line);
+  padding: clamp(14px, 2.4vw, 26px);
+  overflow-wrap: anywhere;
+}
+.cardMeta {
+  font-size: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cardMeta b,
+.scale b {
+  color: var(--mint);
+  font: 13px var(--mono);
+}
+.cardMeta strong {
+  margin-left: auto;
+}
+.flash h3 {
+  margin: 14px 0 18px;
+  font-size: clamp(18px, 2vw, 22px);
+  font-weight: 590;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
+}
+#scratch {
+  resize: vertical;
+  display: block;
+  width: 100%;
+  line-height: 1.6;
+  padding: 12px;
+  background: var(--panel);
+}
+#flip {
+  scroll-margin-top: 12px;
+}
+#flip,
+#advance {
+  background: var(--mint);
+  color: #10281e;
+  padding: 9px 15px;
+  margin-top: 14px;
+  font-weight: 600;
+}
+#advance {
+  margin-left: auto;
+}
+#flip:hover,
+#advance:hover {
+  background: #91f2d1;
+}
+#reference p {
+  white-space: pre-wrap;
+}
+.shortAnswer {
+  border-left: 2px solid var(--mint);
+  padding-left: 14px;
+  margin: 20px 0 14px;
+}
+.interview details {
+  font-size: 13px;
+}
+.interview summary {
+  color: var(--mint);
+  cursor: pointer;
+}
+.interview details h3 {
+  font-size: 15px;
+}
+.interview h4 {
+  margin: 20px 0 8px;
+}
+.scale {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.scale button[data-rate] {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.5;
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  color: #c2ccdb;
+}
+.scale button[aria-pressed='true'] {
+  background: var(--soft);
+  color: var(--mint);
+  border-color: var(--mint);
+}
+.scale b {
+  flex: none;
+  background: var(--soft);
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+#deckNotice {
+  min-height: 22px;
+  color: var(--mint);
+  font-size: 12px;
+  margin-top: 8px;
+  text-align: right;
+}
+@media (max-width: 600px) {
+  .interview #body {
+    padding: 12px;
+  }
+  .deckTools {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #deckWeek {
+    order: -1;
+    flex: 0 0 100%;
+  }
+  #deckFilter {
+    max-width: 60%;
+    margin-left: auto;
+  }
+  #deckStats {
+    font-size: 11px;
+    gap: 6px;
+    justify-content: space-between;
+  }
+  #deckStats .track {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .scale {
+    grid-template-columns: 1fr;
+  }
+}
