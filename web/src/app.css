@@ -734,3 +734,199 @@ dialog .bar {
     display: none;
   }
 }
+
+@font-face {
+  font-weight: 100 900;
+  font-family: Inter;
+  src: url('../../node_modules/@fontsource-variable/inter/files/inter-vietnamese-wght-normal.woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0,
+    U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+dialog.road {
+  max-width: min(990px, 95vw);
+}
+dialog.road #body {
+  max-height: 81dvh;
+  padding: 16px 22px 22px;
+}
+dialog.road .bar,
+dialog.reader .bar {
+  padding: 13px 22px;
+}
+.roadhead,
+.stages,
+.review {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.roadhead {
+  color: var(--dim);
+  font-size: 13px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.roadhead .line {
+  color: var(--mint);
+  font-weight: 550;
+}
+.roadhead .goWeek {
+  background: var(--mint);
+  color: #10281e;
+  margin-left: auto;
+  padding: 8px 13px;
+}
+.stages {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  margin-top: 20px;
+}
+.phase {
+  padding: 13px 10px 9px;
+  border: 1px solid var(--line);
+  background: #12151b;
+  border-radius: 10px;
+}
+.phase h3 {
+  margin: 0 4px 6px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.phase h3 b {
+  color: var(--mint);
+  font: 12px var(--mono);
+  padding: 3px 6px;
+  background: var(--soft);
+  border-radius: 5px;
+}
+#body .weekChoice,
+#content .reading {
+  white-space: normal;
+  text-align: left;
+  width: 100%;
+  color: #d2dbe9;
+  padding: 8px;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.weekChoice .num {
+  font-size: 11px;
+  color: var(--dim);
+}
+.weekChoice .flag,
+.reading svg:last-child {
+  margin-left: auto;
+  display: flex;
+}
+.weekChoice .flag:not(.ok):not(.pending) {
+  color: #697482;
+}
+.weekChoice .pending {
+  color: #e8b161;
+}
+#body .weekChoice.selected {
+  background: var(--soft);
+  color: var(--mint);
+}
+.reader {
+  max-width: min(790px, 94vw);
+}
+.reader #body {
+  padding: 20px 26px;
+  overflow-wrap: anywhere;
+}
+.reader p,
+#content p {
+  white-space: pre-line;
+}
+.reader h3 {
+  color: var(--mint);
+  margin-top: 19px;
+}
+.stageName {
+  color: var(--mint);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  margin-bottom: 7px;
+}
+#content .reading {
+  border: 1px solid var(--line);
+  padding: 10px;
+  margin: 6px 0;
+  background: #13161b;
+}
+#content .reading:hover {
+  background: var(--muted);
+}
+.reading svg:first-child,
+#openStudy {
+  color: var(--mint);
+}
+.review {
+  gap: 8px;
+  padding: 12px;
+  background: var(--soft);
+  color: var(--mint);
+  cursor: pointer;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.review input {
+  accent-color: var(--mint);
+}
+#openStudy {
+  margin-top: 18px;
+  padding: 8px 0;
+}
+@media (max-width: 790px) {
+  .stages {
+    grid-template-columns: 100%;
+  }
+  .roadhead {
+    gap: 10px;
+  }
+  .roadhead .goWeek {
+    margin-left: 0;
+  }
+  dialog.road #body {
+    padding: 14px;
+  }
+}
+@media (max-width: 560px) {
+  .hasCourse .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .hasCourse header {
+    gap: 5px;
+  }
+  .hasCourse nav {
+    gap: 2px;
+  }
+}
+@media (max-width: 390px) {
+  .hasCourse header {
+    padding: 0 6px;
+    gap: 1px;
+  }
+  .hasCourse nav {
+    margin-left: 0;
+    gap: 0;
+  }
+  .hasCourse header button:not(.monaco-editor *) {
+    font-size: 11px;
+    padding-inline: 3px;
+  }
+  .hasCourse #docker {
+    font-size: 0;
+  }
+  .hasCourse .brand svg {
+    width: 19px;
+  }
+}

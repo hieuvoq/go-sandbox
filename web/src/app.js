@@ -6,6 +6,8 @@ import 'monaco-editor/esm/vs/editor/contrib/bracketMatching/browser/bracketMatch
 import {
   createIcons,
   BookOpen,
+  Map as MapIcon,
+  LockKeyhole,
   SquareTerminal,
   Settings2,
   List,
@@ -36,6 +38,8 @@ import './app.css'
 
 const $ = (id) => document.getElementById(id)
 const icons = {
+  Map: MapIcon,
+  LockKeyhole,
   BookOpen,
   SquareTerminal,
   Settings2,
@@ -84,7 +88,11 @@ async function api(path, data, options = {}) {
     data === undefined
       ? {}
       : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }
-  const res = await fetch('/api/' + path, { ...init, ...options })
+  const res = await fetch('/api/' + path, {
+    ...init,
+    ...options,
+    headers: { ...init.headers, 'X-Local-Sandbox': '1' },
+  })
   if (!res.ok) throw new Error(await res.text())
   return res.json()
 }
@@ -160,8 +168,11 @@ const current = () =>
   latest &&
   latest.Draft.Code === model.getValue() &&
   (!isPlay() || latest.Draft.Stdin === $('stdin').value)
+let practice, roadmap
+const privateWeek = () => Boolean(lesson?.Stage)
+
 const pct = () => lessons.filter((l) => l.ID !== 'play' && progress[l.ID].Solved).length
-const count = () => lessons.length - 1
+const count = () => practice.length - 1
 let timer,
   queue = Promise.resolve()
 function modified() {
@@ -204,7 +215,9 @@ window.addEventListener('pagehide', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && dirty) save()
 })
-function dialog(title, html) {
+function dialog(title, html, kind = '') {
+  $('modal').className = kind
+  $('body').scrollTop = 0
   $('dialogtitle').textContent = title
   $('body').innerHTML = html
   $('modal').showModal()
@@ -218,12 +231,16 @@ function confirmChange(title, text, action, fn) {
   }
 }
 function library() {
+  if (privateWeek()) return roadmapPicker()
+  return practicePicker()
+}
+function practicePicker() {
   dialog(
     'Practice library',
-    lessons
+    practice
       .slice(0, -1)
       .map(
-        (l, i) => `<button class="choice ${i === index ? 'selected' : ''}" data-index="${i}">
+        (l, i) => `<button class="choice ${l.ID === lesson.ID ? 'selected' : ''}" data-index="${i}">
  <span class="num">${number(i)}</span><span>${l.Title}<small>${l.Topic} · ${l.Level} · ${
           l.Duration
         }</small></span>
@@ -237,11 +254,167 @@ function library() {
     (el) =>
       (el.onclick = () => {
         $('modal').close()
-        openLesson(+el.dataset.index)
+        openLesson(+el.dataset.index, practice)
       })
   )
 }
+async function loadRoadmap() {
+  if (roadmap) return
+  const data = await api('course')
+  roadmap = data.course
+  Object.assign(progress, data.progress)
+}
+
+async function roadmapPicker() {
+  await loadRoadmap()
+  const all = roadmap.Weeks
+  const next = all.findIndex((w) => !progress[w.ID].Solved || !progress[w.ID].Reviewed)
+  const last = all.findIndex((w) => w.ID === localStorage.getItem('go.week'))
+  const resume =
+    last >= 0 && !(progress[all[last].ID].Reviewed && progress[all[last].ID].Solved)
+      ? last
+      : Math.max(0, next)
+  const stages = new Map()
+  const solved = all.filter((w) => progress[w.ID].Solved).length
+  const reviewed = all.filter((w) => progress[w.ID].Reviewed).length
+  all.forEach((w, i) => {
+    if (!stages.has(w.Stage)) stages.set(w.Stage, [])
+    stages.get(w.Stage).push(i)
+  })
+  const sections = [...stages.entries()]
+    .map(
+      ([stage, rows], j) => `<section class="phase">
+ <h3><b>${number(j)}</b>${esc(stage)}</h3>
+ ${rows
+   .map((i) => {
+     const l = all[i],
+       p = progress[l.ID]
+     const info = p.Solved
+       ? p.Reviewed
+         ? 'Solved and reviewed'
+         : 'Solved'
+       : p.Attempts || p.Draft
+       ? 'In progress'
+       : 'Not started'
+     return `<button class="weekChoice ${l.ID === lesson.ID ? 'selected' : ''}" data-week="${i}">
+   <span class="num">${number(i)}</span><span>${esc(l.Title)}</span>
+   <span class="flag ${
+     p.Solved ? 'ok' : p.Attempts || p.Draft ? 'pending' : ''
+   }" aria-label="${info}" title="${info}">${icon(
+       p.Solved ? 'circle-check' : p.Attempts || p.Draft ? 'clock-3' : 'circle'
+     )}</span>
+   </button>`
+   })
+   .join('')}</section>`
+    )
+    .join('')
+  dialog(
+    roadmap.Title,
+    `<div class="roadhead">
+ <span class="line">${icon('lock-keyhole')}Private · Local only</span>
+ <span>${solved} / ${all.length} solved · ${reviewed} reviewed</span>
+ <button data-week="${resume}" class="goWeek">${next < 0 ? 'Review' : 'Continue'} · ${number(
+      resume
+    )}${icon('arrow-right')}</button>
+ </div><div class="track"><div style="width:${
+   (100 * solved) / all.length
+ }%"></div></div><div class="stages">${sections}</div>`,
+    'road'
+  )
+  $('body')
+    .querySelectorAll('[data-week]')
+    .forEach(
+      (el) =>
+        (el.onclick = () => {
+          $('modal').close()
+          openLesson(+el.dataset.week, all)
+        })
+    )
+}
+
+function paragraphs(s) {
+  return esc(s)
+    .split(/\n\n+/)
+    .map((t) => (/^#{1,5} /.test(t) ? '<h3>' + t.replace(/^#+ /, '') + '</h3>' : '<p>' + t + '</p>'))
+    .join('')
+}
+function showWeek(l, name, area) {
+  const p = progress[l.ID],
+    c = l.Cases[0]
+  const title = `<div class="stageName">${esc(l.Stage)}</div><h1>${esc(l.Title)}</h1>
+ <div class="meta"><span class="tag easy">${esc(l.Level)}</span><span class="tag">${esc(l.Topic)}</span>
+ <span class="line">${icon('clock-3')}${esc(l.Duration)}</span>${
+    p.Solved ? '<span class="ok">✓ Solved</span>' : ''
+  }</div>`
+  if (name === 'problem') {
+    area.innerHTML =
+      title +
+      `<h3>Exercise</h3><p>${esc(l.Task)}</p>
+    <div class="sample"><small>${esc(c.Name)}</small><pre>${esc(c.Input)}</pre><code>→ ${esc(
+        c.Want
+      )}</code></div>
+    <details><summary>${icon('lightbulb')}Hint</summary><p>${esc(l.Hint)}</p></details>
+    <button id="openStudy">Study plan & readings ${icon('arrow-right')}</button>`
+    $('openStudy').onclick = () => show('learn')
+    return
+  }
+  area.innerHTML =
+    title +
+    `<h3>Concept</h3>${paragraphs(l.Theory)}
+ <h3>Weekly plan</h3>${paragraphs(l.Plan)}
+ <h3>Private readings</h3>${l.Readings.map(
+   (r, i) =>
+     `<button class="reading" data-read="${i}">${icon('book-open')}<span>${esc(r.Title)}</span>${icon(
+       'chevron-right'
+     )}</button>`
+ ).join('')}
+ <h3>Interview follow-up</h3><p>${esc(l.Interview)}</p>
+ <h3>Self-review</h3>${paragraphs(l.Review)}
+ <label class="review"><input id="review" type="checkbox" ${
+   p.Reviewed ? 'checked' : ''
+ }> I completed the weekly review</label>`
+  area.querySelectorAll('[data-read]').forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        const item = l.Readings[+btn.dataset.read]
+        dialog(item.Title, paragraphs(item.Text), 'reader')
+      })
+  )
+  $('review').onchange = async (e) => {
+    const field = e.target
+    field.disabled = true
+    try {
+      p.Reviewed = await api(l.ID + '/review', { Done: field.checked })
+      if (lesson === l) course()
+    } catch (err) {
+      field.checked = p.Reviewed
+      notice(err.message)
+    } finally {
+      field.disabled = false
+    }
+  }
+}
+
 function course() {
+  if (privateWeek()) {
+    const all = lessons.length
+    const reviewed = lessons.filter((l) => progress[l.ID].Reviewed).length
+    $('position').textContent = number(index) + ' / ' + all
+    $('prev').disabled = index === 0
+    $('next').disabled = index === all - 1
+    $('history').innerHTML =
+      icon('history') +
+      'History' +
+      (progress[lesson.ID].Attempts ? ' · ' + progress[lesson.ID].Attempts : '')
+    $(
+      'course'
+    ).innerHTML = `<button id="overall">${pct()} / ${all} solved <span class="spacer"></span>${reviewed} reviewed ${icon(
+      'chevron-right'
+    )}</button><div class="track"><div style="width:${(100 * pct()) / all}%"></div></div>`
+    $('overall').onclick = roadmapPicker
+    refresh()
+    return
+  }
   const p = progress[lesson.ID]
   $('course').innerHTML = isPlay()
     ? `<small>Go 1.25 · Standard library · 18s limit</small>`
@@ -282,6 +455,11 @@ async function show(name) {
   const area = $('content'),
     l = lesson
   area.scrollTop = 0
+  if (privateWeek() && name !== 'history') {
+    showWeek(l, name, area)
+    refresh()
+    return
+  }
   if (name === 'problem') {
     area.innerHTML = isPlay()
       ? `<h1>Playground</h1><p>Write a complete Go program using <code>package main</code>. Run it with the standard library in a fresh container.</p>
@@ -357,8 +535,8 @@ function replaceDraft(d) {
   modified()
 }
 let opening = false
-async function openLesson(i) {
-  if (opening || i < 0 || i >= lessons.length) return
+async function openLesson(i, target = lessons) {
+  if (opening || i < 0 || i >= target.length) return
   if (controller) {
     notice('Stop the current run before switching lessons.')
     return
@@ -368,19 +546,24 @@ async function openLesson(i) {
   opening = true
   try {
     if (!(await save())) return
-    const l = lessons[i],
+    const l = target[i],
       p = progress[l.ID]
     const list = p.Attempts ? await api(l.ID + '/history') : []
     if (dirty && !(await save())) return
+    lessons = target
     index = i
     lesson = l
     latest = list[0]
     selected = Math.max(0, latest?.Result.Cases?.indexOf('fail') ?? -1)
     tab = 'cases'
     localStorage.setItem('go.lesson', l.ID)
-    if (!isPlay()) localStorage.setItem('go.practice', l.ID)
-    document.title = l.Title + ' · Go Sandbox'
-    status('practice', !isPlay())
+    if (!isPlay()) localStorage.setItem(privateWeek() ? 'go.week' : 'go.practice', l.ID)
+    status('roadmap', privateWeek())
+    $('library').innerHTML = privateWeek()
+      ? icon('lock-keyhole') + 'Private course' + icon('chevron-down')
+      : icon('list') + 'Lessons' + icon('chevron-down')
+    document.title = privateWeek() ? 'Roadmap · Go Sandbox' : l.Title + ' · Go Sandbox'
+    status('practice', !isPlay() && !privateWeek())
     status('play', isPlay())
     $('lessonbar').hidden = isPlay()
     $('learn').hidden = isPlay()
@@ -471,7 +654,7 @@ function renderTests() {
           }</button>`
       )
       .join('')}</div>
-  <strong>${c.Name}</strong><div class="line"><small>Input</small><code>${esc(
+  <strong>${esc(c.Name)}</strong><div class="line"><small>Input</small><code>${esc(
       c.Input
     )}</code></div><div class="line"><small>Expected</small><code>${esc(c.Want)}</code></div>
   ${state === 'fail' ? '<pre class="failed">' + esc(failure) + '</pre>' : ''}`
@@ -564,17 +747,19 @@ $('settings').onclick = () => {
   }
 }
 $('close').onclick = () => $('modal').close()
+$('roadmap').onclick = () => roadmapPicker().catch((e) => notice(e.message))
 $('practice').onclick = () =>
-  isPlay()
+  isPlay() || privateWeek()
     ? openLesson(
         Math.max(
           0,
-          lessons.findIndex((l) => l.ID === localStorage.getItem('go.practice'))
-        )
+          practice.findIndex((l) => l.ID === localStorage.getItem('go.practice'))
+        ),
+        practice
       )
-    : library()
+    : practicePicker()
 $('play').onclick = () => {
-  if (!isPlay()) openLesson(count())
+  if (!isPlay()) openLesson(count(), practice)
 }
 $('library').onclick = library
 $('prev').onclick = () => openLesson(index - 1)
@@ -625,12 +810,24 @@ async function init() {
   refresh()
   checkDocker()
   const data = await api('state')
-  lessons = data.lessons
+  practice = lessons = data.lessons
   progress = data.progress
+  $('roadmap').hidden = !data.hasCourse
+  document.body.classList.toggle('hasCourse', data.hasCourse)
+  const last = localStorage.getItem('go.lesson') || ''
+  if (data.hasCourse && last.startsWith('course.')) {
+    try {
+      await loadRoadmap()
+      const i = roadmap.Weeks.findIndex((l) => l.ID === last)
+      if (i >= 0) return openLesson(i, roadmap.Weeks)
+    } catch (e) {
+      notice(e.message)
+    }
+  }
   await openLesson(
     Math.max(
       0,
-      lessons.findIndex((l) => l.ID === localStorage.getItem('go.lesson'))
+      practice.findIndex((l) => l.ID === last)
     )
   )
 }

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -23,6 +24,7 @@ type app struct {
 	db     *sql.DB
 	runner func(context.Context, lesson, draft) (result, error)
 	busy   chan struct{}
+	course *course
 }
 
 func reply(w http.ResponseWriter, data any, err error) {
@@ -37,7 +39,12 @@ func reply(w http.ResponseWriter, data any, err error) {
 
 func (a *app) api(w http.ResponseWriter, r *http.Request) {
 	var l lesson
-	for _, item := range lessons {
+	items := lessons
+	private := strings.HasPrefix(r.PathValue("id"), "course.")
+	if private {
+		items = a.course.items()
+	}
+	for _, item := range items {
 		if item.ID == r.PathValue("id") {
 			l = item
 			break
@@ -53,6 +60,16 @@ func (a *app) api(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 512<<10)
+	if private && r.PathValue("action") == "review" {
+		var data struct{ Done bool }
+		if json.NewDecoder(r.Body).Decode(&data) != nil {
+			http.Error(w, "Invalid review", 400)
+			return
+		}
+		_, err := a.db.Exec("INSERT OR REPLACE INTO reviews VALUES(?,?)", l.ID, data.Done)
+		reply(w, data.Done, err)
+		return
+	}
 	var d draft
 	if json.NewDecoder(r.Body).Decode(&d) != nil || len(d.Code) > 64<<10 || len(d.Stdin) > 16<<10 {
 		http.Error(w, "Use at most 64 KiB of code and 16 KiB of input.", 400)
@@ -92,8 +109,16 @@ func (a *app) api(w http.ResponseWriter, r *http.Request) {
 func (a *app) routes(addr string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
-		p, err := snapshot(a.db)
-		reply(w, map[string]any{"lessons": lessons, "progress": p}, err)
+		p, err := snapshot(a.db, lessons)
+		reply(w, map[string]any{"lessons": lessons, "progress": p, "hasCourse": a.course != nil}, err)
+	})
+	mux.HandleFunc("GET /api/course", func(w http.ResponseWriter, r *http.Request) {
+		if a.course == nil {
+			http.NotFound(w, r)
+			return
+		}
+		p, err := snapshot(a.db, a.course.items())
+		reply(w, map[string]any{"course": a.course, "progress": p}, err)
 	})
 	mux.HandleFunc("GET /api/docker", func(w http.ResponseWriter, r *http.Request) { reply(w, dockerReady(r.Context()), nil) })
 	mux.HandleFunc("GET /api/{id}/history", a.api)
@@ -101,11 +126,17 @@ func (a *app) routes(addr string) http.Handler {
 	dist, _ := fs.Sub(assets, "web/dist")
 	mux.Handle("GET /", http.FileServerFS(dist))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+		if strings.HasPrefix(r.URL.Path, "/api/") && (r.Header.Get("X-Local-Sandbox") != "1" || (r.Header.Get("Sec-Fetch-Site") != "" && r.Header.Get("Sec-Fetch-Site") != "same-origin")) {
+			http.Error(w, "Local requests only", 403)
+			return
+		}
 		if r.Host != addr || (r.Method == "POST" && (r.Header.Get("Origin") != "http://"+addr || r.Header.Get("Content-Type") != "application/json")) {
 			http.Error(w, "Use http://"+addr, 403)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-store")
+
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
 		mux.ServeHTTP(w, r)
@@ -115,13 +146,18 @@ func (a *app) routes(addr string) http.Handler {
 func main() {
 	port := flag.Int("port", 8080, "loopback port")
 	path := flag.String("db", "", "SQLite file (default: user config directory)")
+	coursePath := flag.String("course", "", "external course JSON file or off")
 	flag.Parse()
+	config, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	dir := filepath.Join(config, "go-sandbox")
+	c, err := configuredCourse(dir, *coursePath)
+	if err != nil {
+		log.Fatalf("Local course unavailable (%v). Use -course off to run without it.", err)
+	}
 	if *path == "" {
-		dir, err := os.UserConfigDir()
-		if err != nil {
-			log.Fatal(err)
-		}
-		dir = filepath.Join(dir, "go-sandbox")
 		if err = os.MkdirAll(dir, 0700); err != nil {
 			log.Fatal(err)
 		}
@@ -133,7 +169,7 @@ func main() {
 	}
 	defer db.Close()
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
-	a := app{db, execute, make(chan struct{}, 1)}
+	a := app{db: db, runner: execute, busy: make(chan struct{}, 1), course: c}
 	server := http.Server{Addr: addr, Handler: a.routes(addr), ReadTimeout: 10 * time.Second, WriteTimeout: 35 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Printf("http://%s · %s", addr, *path)
 	log.Fatal(server.ListenAndServe())

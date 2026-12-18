@@ -16,9 +16,9 @@ type attempt struct {
 	Result result
 }
 type progress struct {
-	Draft    *draft
-	Solved   bool
-	Attempts int
+	Draft            *draft
+	Solved, Reviewed bool
+	Attempts         int
 }
 
 func openStore(path string) (*sql.DB, error) {
@@ -28,6 +28,7 @@ func openStore(path string) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	_, err = db.Exec(`
+ CREATE TABLE IF NOT EXISTS reviews(lesson TEXT PRIMARY KEY, done INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS drafts(lesson TEXT PRIMARY KEY, code TEXT NOT NULL, stdin TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, lesson TEXT NOT NULL, created INTEGER NOT NULL,
  code TEXT NOT NULL, stdin TEXT NOT NULL, passed INTEGER NOT NULL, output TEXT NOT NULL);
@@ -81,7 +82,7 @@ func history(db *sql.DB, id string) ([]attempt, error) {
 	return list, rows.Err()
 }
 
-func snapshot(db *sql.DB) (map[string]progress, error) {
+func snapshot(db *sql.DB, lessons []lesson) (map[string]progress, error) {
 	out := map[string]progress{}
 	for _, l := range lessons {
 		var p progress
@@ -93,6 +94,9 @@ func snapshot(db *sql.DB) (map[string]progress, error) {
 			return nil, err
 		}
 		if err = db.QueryRow("SELECT count(*),coalesce(max(passed),0) FROM runs WHERE lesson=?", l.ID).Scan(&p.Attempts, &p.Solved); err != nil {
+			return nil, err
+		}
+		if err = db.QueryRow("SELECT coalesce((SELECT done FROM reviews WHERE lesson=?),0)", l.ID).Scan(&p.Reviewed); err != nil {
 			return nil, err
 		}
 		out[l.ID] = p

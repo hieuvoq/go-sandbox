@@ -1,0 +1,110 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+type reading struct{ Title, Text string }
+type week struct {
+	lesson
+	Stage, Plan, Review string
+	Readings            []reading
+}
+type course struct {
+	Slug, Title string
+	Weeks       []week
+}
+
+var courseKey = regexp.MustCompile("^[a-z][a-z0-9-]{0,48}$")
+
+// Local data is deliberately separate from the embedded web distribution.
+func loadCourse(path string) (*course, error) {
+	if path == "" || path == "off" {
+		return nil, nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var pack course
+	dec := json.NewDecoder(io.LimitReader(f, 12<<20))
+	dec.DisallowUnknownFields()
+	if err = dec.Decode(&pack); err != nil {
+		return nil, err
+	}
+	if dec.Decode(new(any)) != io.EOF || !courseKey.MatchString(pack.Slug) || pack.Title == "" || len(pack.Weeks) == 0 {
+		return nil, errors.New("invalid course metadata")
+	}
+	seen := map[string]bool{}
+	for i := range pack.Weeks {
+		w := &pack.Weeks[i]
+		if !courseKey.MatchString(w.ID) || seen[w.ID] || w.Title == "" || w.Stage == "" || w.Task == "" || w.Theory == "" || w.Starter == "" || len(w.Cases) == 0 {
+			return nil, fmt.Errorf("invalid or duplicate week %d", i+1)
+		}
+		seen[w.ID] = true
+		if w.Readings == nil {
+			w.Readings = []reading{}
+		}
+		w.ID = "course." + pack.Slug + "." + w.ID
+		for _, c := range w.Cases {
+			if c.Name == "" || c.Input == "" || c.Want == "" {
+				return nil, fmt.Errorf("incomplete case, week %d", i+1)
+			}
+		}
+		suite, err := parser.ParseFile(token.NewFileSet(), "solution_test.go", w.Tests, parser.SkipObjectResolution)
+		if err != nil || suite.Name.Name != "solution" {
+			return nil, fmt.Errorf("invalid Go suite for week %d", i+1)
+		}
+		names := map[string]bool{}
+		for _, decl := range suite.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Recv == nil {
+				names[fn.Name.Name] = true
+			}
+		}
+		for j := range w.Cases {
+			if !names[fmt.Sprintf("TestCase%d", j+1)] {
+				return nil, fmt.Errorf("week %d is missing test %d", i+1, j+1)
+			}
+		}
+	}
+	return &pack, nil
+}
+
+func configuredCourse(dir, override string) (*course, error) {
+	if override == "" {
+		data, err := os.ReadFile(filepath.Join(dir, "course.path"))
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		override = strings.TrimSpace(string(data))
+		if !filepath.IsAbs(override) {
+			return nil, errors.New("course.path must contain an absolute filename")
+		}
+	}
+	return loadCourse(override)
+}
+
+func (c *course) items() []lesson {
+	if c == nil {
+		return nil
+	}
+	list := make([]lesson, len(c.Weeks))
+	for i, w := range c.Weeks {
+		list[i] = w.lesson
+	}
+	return list
+}

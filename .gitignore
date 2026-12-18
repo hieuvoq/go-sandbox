@@ -9,3 +9,6 @@ web/dist/
 *.db
 *.db-shm
 *.db-wal
+*.local.json
+*.local.tmp
+course.path

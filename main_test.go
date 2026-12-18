@@ -16,12 +16,13 @@ func TestLocalProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := app{db, func(_ context.Context, _ lesson, d draft) (result, error) { return result{Pass: d.Code == "pass"}, nil }, make(chan struct{}, 1)}
+	a := app{db, func(_ context.Context, _ lesson, d draft) (result, error) { return result{Pass: d.Code == "pass"}, nil }, make(chan struct{}, 1), nil}
 	h := a.routes("127.0.0.1:8080")
 	request := func(action, code, origin string, status int) {
 		d, _ := json.Marshal(draft{Code: code})
 		req := httptest.NewRequest("POST", "http://127.0.0.1:8080/api/cursor/"+action, strings.NewReader(string(d)))
 		req.Header.Set("Origin", origin)
+		req.Header.Set("X-Local-Sandbox", "1")
 		req.Header.Set("Content-Type", "application/json")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, req)
@@ -43,7 +44,7 @@ func TestLocalProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	p, err := snapshot(db)
+	p, err := snapshot(db, lessons)
 	if err != nil || !p["cursor"].Solved || p["cursor"].Attempts != 2 || p["cursor"].Draft.Code != "draft" || p["batch"].Solved {
 		t.Fatal(p, err)
 	}

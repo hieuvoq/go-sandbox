@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const image = "go-sandbox-runner:v1"
+const image = "go-sandbox-runner:v2"
 const runLimit = 18 * time.Second
 const outputLimit = 96 << 10
 

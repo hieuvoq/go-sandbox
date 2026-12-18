@@ -48,3 +48,21 @@ make test-docker   # Live container tests, including compilation errors and outp
 - [runner.go](runner.go) and [sandbox](sandbox) run programs and collect test events.
 - [store.go](store.go) handles SQLite. [main.go](main.go) serves the API and embedded UI.
 - [web/src](web/src) contains the frontend. [The build](web/build.mjs) packages Monaco, its worker, Lucide icons and local fonts. Generated assets stay outside Git.
+
+## Optional local roadmap
+
+To upgrade an existing installation, run `make image ui` and restart. The v2 runner includes the SQLite CLI for exercises that use an in-memory database.
+
+Run `go run . -course /absolute/path/to/course.local.json` to enable **Roadmap**. For a persistent setting, put the absolute filename on one line in `go-sandbox/course.path` under the OS user configuration folder. Restart after changing the file. Use `go run . -course off` to ignore this setting. With no configuration, the app offers the built-in lessons and Playground.
+
+Select a week to open its exercise. **Learn** includes the plan, readings and a self-review checkbox. **Continue** resumes the last unfinished week or jumps to the first week still needing a passing run or review. SQLite tracks the two milestones separately.
+
+### Course format
+
+Use a trusted JSON file under 12 MiB. See [course.go](course.go), [lessons.go](lessons.go) and [the loader test](course_test.go) for the schema.
+
+- Set `Slug`, `Title` and an ordered `Weeks` array. Keep the slug and each unique week `ID` stable to retain progress. Use lowercase letters, digits and hyphens, starting with a letter, up to 49 characters.
+- Each week has `ID`, `Stage`, `Title`, `Theory`, `Task`, `Starter`, `Tests` and `Cases`. Optional fields are `Topic`, `Level`, `Duration`, `Hint`, `Interview`, `Plan`, `Review` and `Readings` (an array of objects with `Title` and `Text`).
+- Supply Go files in `package solution`. Each case contains display strings `Name`, `Input` and `Want`. Define matching Go tests `TestCase1`, `TestCase2` and so on, in order.
+
+Keep the course outside this repository, the web bundle and Docker build context. The browser receives the pack, including tests, from the local server. Keep reference answers separate. Any local client able to access the API can read course data. There is no sign-in or encryption at rest. Never forward this port or use an untrusted machine.

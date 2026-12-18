@@ -6,7 +6,7 @@ setup: image
 	go mod download
 
 image:
-	docker build -t go-sandbox-runner:v1 ./sandbox
+	docker build -t go-sandbox-runner:v2 ./sandbox
 
 ui:
 	npm run build
