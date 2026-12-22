@@ -279,6 +279,12 @@ function practicePicker() {
   )
 }
 let guide, hasPDF
+const editions = {}
+function useEdition(lang) {
+  const book = editions[lang] || editions.vi
+  guide = book?.guide
+  hasPDF = book?.hasPDF
+}
 const weekKey = w => w.ID.split('.').pop()
 const noteFor = w => w?.Stage ? guide?.Notes?.[weekKey(w)] : undefined
 const complete = w => progress[w.ID].Reviewed && (noteFor(w)?.optional || progress[w.ID].Solved)
@@ -301,6 +307,7 @@ async function switchLanguage(inPicker = false) {
     const next = language === 'vi' ? 'en' : 'vi'
     await loadRoadmap(next)
     language = next
+    useEdition(next)
     languageButton(button)
     localStorage.setItem('go.course.language', language)
     // Preserve the editor model, undo history and test results.
@@ -311,6 +318,7 @@ async function switchLanguage(inPicker = false) {
       renderTests()
     }
     if (inPicker && picker?.isConnected && $('modal').open) await roadmapPicker()
+    return true
   } catch (e) {
     notice(e.message)
   } finally {
@@ -485,7 +493,7 @@ function showWeek(l, name, area) {
     ${diagram(guide,figure,language)}
     ${note?.separate ? '' : `<h3>${vi?'Cơ chế':'How it works'}</h3>${paragraphs(l.Theory)}`}
     ${note?.question ? sources(guide,note.question) : ''}
-    ${related ? `<button class="deepDive" id="relatedTopic">${vi?'Đọc chuyên đề':'Read in Vietnamese'} · ${esc(related.Title)} ↗</button>` : ''}
+    ${related ? `<button class="deepDive" id="relatedTopic">${vi?'Đọc chuyên đề':'Read lesson'} · ${esc(related.Title)} ↗</button>` : ''}
     <h3>${vi?'Bài đọc':'Readings'}</h3>${reading}
     <details class="weekPlan"><summary>${vi?'Kế hoạch tuần':'Weekly plan'}</summary>${paragraphs(l.Plan)}</details>
     <div id="discuss"><h3>${vi?'Tự giải thích':'Check your understanding'}</h3>
@@ -958,17 +966,24 @@ async function openGuide(initial = '') {
   try {
     await loadRoadmap()
     dialog('Learning', '<div id="studyRoot"></div>', 'studyDialog')
-    renderGuide($('studyRoot'), guide, deck.cards, hasPDF ? downloadGuide : null, language, initial)
+    const canSwitch = Boolean(editions.en)
+    const switchBook = async next => {
+      if (!await switchLanguage() || next !== language) return
+      return {guide, cards:deck.cards, download:hasPDF ? downloadGuide : null}
+    }
+    renderGuide($('studyRoot'), guide, deck.cards, hasPDF ? downloadGuide : null,
+      canSwitch ? language : 'vi', initial, canSwitch ? switchBook : null)
   } catch (e) { notice(e.message) }
 }
 
 async function downloadGuide() {
-  const res = await fetch('/api/learning/pdf', { headers: { 'X-Local-Sandbox': '1' } })
+  const lang = editions.en ? language : 'vi'
+  const res = await fetch('/api/learning/pdf?lang=' + lang, { headers: { 'X-Local-Sandbox': '1' } })
   if (!res.ok) throw new Error('PDF unavailable')
   const url = URL.createObjectURL(await res.blob())
   const link = document.createElement('a')
   link.href = url
-  link.download = 'learning.pdf'
+  link.download = lang === 'en' ? 'learning.en.pdf' : 'learning.pdf'
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
@@ -982,11 +997,11 @@ async function init() {
   $('roadmap').hidden = !data.hasCourse
   if (data.hasLearning) {
     try {
-      const book = await api('learning')
-      guide = book.guide
-      hasPDF = book.hasPDF
+      editions.vi = await api('learning')
+      if (editions.vi.hasEnglish && data.hasEnglish) editions.en = await api('learning?lang=en')
     } catch (e) { notice(e.message) }
   }
+  useEdition(data.hasEnglish && localStorage.getItem('go.course.language') === 'en' ? 'en' : 'vi')
   $('learning').hidden = !guide
   $('learning').onclick = () => openGuide()
   $('language').hidden = !data.hasEnglish

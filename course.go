@@ -131,6 +131,7 @@ func configuredCourse(dir, override string) (*course, error) {
 	if !primary.compatible(en) {
 		return nil, errors.New("English pack does not match the primary course, rebuild both packs")
 	}
+	en.loadGuide(path)
 	primary.english = en
 	return primary, nil
 }

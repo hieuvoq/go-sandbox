@@ -116,16 +116,32 @@ func (a *app) learning(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	guide := a.course.guide
+	pack := a.course
+	english := pack.english != nil && pack.english.guide != nil
+	filename := "learning.pdf"
+	switch r.URL.Query().Get("lang") {
+	case "", "vi":
+	case "en":
+		if !english {
+			http.NotFound(w, r)
+			return
+		}
+		pack = pack.english
+		filename = "learning.en.pdf"
+	default:
+		http.Error(w, "unsupported learning language", http.StatusBadRequest)
+		return
+	}
+	guide := pack.guide
 	if r.URL.Path == "/api/learning/pdf" {
 		if len(guide.pdf) == 0 {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Content-Type", "application/pdf")
-		w.Header().Set("Content-Disposition", "attachment; filename=learning.pdf")
+		w.Header().Set("Content-Disposition", "attachment; filename="+filename)
 		_, _ = w.Write(guide.pdf)
 		return
 	}
-	reply(w, map[string]any{"guide": guide, "hasPDF": len(guide.pdf) > 0}, nil)
+	reply(w, map[string]any{"guide": guide, "hasEnglish": english, "hasPDF": len(guide.pdf) > 0}, nil)
 }

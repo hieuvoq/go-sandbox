@@ -111,3 +111,13 @@ let a weekly review complete that week without running the coding exercise.
 The PDF is optional. Guide files are served only through the local API and
 are never embedded in the app. Open `/?learning=` to resume the guide or
 supply a chapter or question ID in the query.
+
+#### Bilingual Learning
+
+Place `course.en.learning.local.json` and its optional `course.en.learning.local.pdf`
+next to the Vietnamese guide and the corresponding course packs. Use matching
+chapter IDs, topic order, question IDs and simulation controls in both editions.
+Learning and Roadmap share the browser language preference. The reader keeps
+the current chapter, expanded questions, completion marks and simulation inputs
+when switching. The PDF button downloads the selected edition. With only a
+Vietnamese guide, the reader can still open without the language switch.

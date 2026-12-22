@@ -56,6 +56,21 @@ func TestLearningGuide(t *testing.T) {
 	if get("/pdf", true, 200) != "%PDF-sample" {
 		t.Fatal("wrong PDF")
 	}
+	get("?lang=en", true, 404)
+	get("?lang=fr", true, 400)
+	get("/pdf?lang=en", false, 403)
+	en := *c.guide
+	en.Intro = []string{"English edition"}
+	en.pdf = []byte("%PDF-english")
+	c.english = &course{guide: &en}
+	if strings.Contains(get("?lang=vi", true, 200), "English edition") ||
+		!strings.Contains(get("?lang=en", true, 200), "English edition") ||
+		!strings.Contains(get("", true, 200), `"hasEnglish":true`) {
+		t.Fatal("incorrect language selection")
+	}
+	if get("/pdf?lang=en", true, 200) != "%PDF-english" || get("/pdf?lang=vi", true, 200) != "%PDF-sample" {
+		t.Fatal("incorrect PDF language")
+	}
 	g.Links["A1"] = []string{"javascript:alert(1)"}
 	if g.validate(c) == nil {
 		t.Fatal("accepted unsafe URL")
