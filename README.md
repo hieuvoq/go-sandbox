@@ -84,3 +84,12 @@ Open **Roadmap → Review today**. Select the date heading to see today's questi
 The scheduler uses local calendar dates. A first score of 0, 1, 2, 3, 4 or 5 schedules the next review in 1, 1, 2, 3, 5 or 7 days respectively. Subsequent scores of 3–5 multiply the previous due interval by 1.5, 2 or 2.5, rounded up, with the first interval as a minimum and 90 days as a maximum. Scores below 3 restart at the short interval. Early reviews and same-day edits recalculate from the same base without an extra growth step.
 
 Existing scores without a review date are due immediately. Unrated cards stay available in the weekly list and do not become overdue. SQLite updates the score and review date together. The app refreshes the plan on a date change or on return after sleep. No background service or external calendar is required.
+
+### Bilingual Roadmap
+
+For a private Vietnamese course named `course.local.json`, place an optional
+`course.en.local.json` alongside it and restart the server. Use **VI / EN** in
+the header or Roadmap to switch content. The browser remembers the choice.
+The server checks that both packs share the same lesson and question IDs,
+starter code, tests and expected results. Both views use the same local progress.
+Keep course files outside this repository.

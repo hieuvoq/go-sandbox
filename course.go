@@ -30,6 +30,7 @@ type course struct {
 	Weeks       []week
 	Rubric      []string
 	questionIDs map[string]bool
+	english     *course
 }
 
 var questionKey = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -113,7 +114,47 @@ func configuredCourse(dir, override string) (*course, error) {
 			return nil, errors.New("course.path must contain an absolute filename")
 		}
 	}
-	return loadCourse(override)
+	primary, err := loadCourse(override)
+	if err != nil || primary == nil || !strings.HasSuffix(override, ".local.json") {
+		return primary, err
+	}
+	path := strings.TrimSuffix(override, ".local.json") + ".en.local.json"
+	en, err := loadCourse(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return primary, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("English pack: %w", err)
+	}
+	if !primary.compatible(en) {
+		return nil, errors.New("English pack does not match the primary course, rebuild both packs")
+	}
+	primary.english = en
+	return primary, nil
+}
+
+// Translations share execution, drafts and ratings.
+func (c *course) compatible(other *course) bool {
+	if c.Slug != other.Slug || len(c.Weeks) != len(other.Weeks) || len(c.Rubric) != len(other.Rubric) {
+		return false
+	}
+	for i, w := range c.Weeks {
+		v := other.Weeks[i]
+		if w.ID != v.ID || w.Starter != v.Starter || w.Tests != v.Tests || len(w.Cases) != len(v.Cases) || len(w.Questions) != len(v.Questions) || len(w.Readings) != len(v.Readings) {
+			return false
+		}
+		for j, x := range w.Cases {
+			if x.Input != v.Cases[j].Input || x.Want != v.Cases[j].Want {
+				return false
+			}
+		}
+		for j, q := range w.Questions {
+			if q.ID != v.Questions[j].ID || q.Priority != v.Questions[j].Priority {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (c *course) items() []lesson {

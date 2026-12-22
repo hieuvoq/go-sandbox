@@ -1,7 +1,7 @@
 import './interview.css'
 import { dailyPanel, displayDate, planBadge } from './daily'
 
-export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh, onRate, back }) {
+export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh, onRate, back, drafts = new Map() }) {
   const { Weeks, Rubric } = data.course
   let plan = data.schedule
   let scores = new Map(Object.entries(data.ratings || {}))
@@ -18,7 +18,6 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
   const todayMode = filters.length
   filters.push(['Today', (q) => plan.Queue.includes(q.ID)])
   filters.push(['Due now', (q) => plan.Due[q.ID] <= plan.Today])
-  const drafts = new Map()
   let refreshOpen
   function showDaily() {
     planBadge(plan)

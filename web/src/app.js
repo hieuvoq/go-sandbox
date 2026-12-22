@@ -260,11 +260,48 @@ function practicePicker() {
       })
   )
 }
-async function loadRoadmap() {
-  if (roadmap) return
-  const data = await api('course')
+let language = 'vi'
+const interviewDrafts = new Map()
+
+function languageButton(button) {
+  button.innerHTML = language === 'vi' ? '<b>VI</b> / EN' : 'VI / <b>EN</b>'
+  button.title = language === 'vi' ? 'Switch Roadmap to English' : 'Chuyển lộ trình sang tiếng Việt'
+  button.setAttribute('aria-label', button.title)
+}
+
+async function switchLanguage(inPicker = false) {
+  const button = $('language')
+  if (button.disabled || opening) return
+  button.disabled = true
+  const picker = $('roadLanguage')
+  if (picker) picker.disabled = true
+  try {
+    const next = language === 'vi' ? 'en' : 'vi'
+    await loadRoadmap(next)
+    language = next
+    languageButton(button)
+    localStorage.setItem('go.course.language', language)
+    // Preserve the editor model, undo history and test results.
+    if (privateWeek()) {
+      lessons = roadmap.Weeks
+      lesson = lessons[index]
+      if (view !== 'history') await show(view)
+      renderTests()
+    }
+    if (inPicker && picker?.isConnected && $('modal').open) await roadmapPicker()
+  } catch (e) {
+    notice(e.message)
+  } finally {
+    button.disabled = false
+    if (picker) picker.disabled = false
+  }
+}
+
+async function loadRoadmap(lang = language) {
+  if (roadmap && lang === language) return
+  const data = await api('course?lang=' + lang)
+  if (!roadmap) Object.assign(progress, data.progress)
   roadmap = data.course
-  Object.assign(progress, data.progress)
   deck = interview(data, {
     $,
     api,
@@ -274,6 +311,7 @@ async function loadRoadmap() {
     paragraphs,
     refresh,
     back: roadmapPicker,
+    drafts: interviewDrafts,
     onRate: () => {
       if ($('weekStats')) $('weekStats').textContent = deck.summary(lesson.Questions)
     },
@@ -327,6 +365,7 @@ async function roadmapPicker() {
   dialog(
     roadmap.Title,
     `<div class="roadhead">
+ ${ $('language').hidden ? '' : '<button id="roadLanguage"></button>' }
  <span class="line">${icon('lock-keyhole')}Private · Local only</span>
  <span>${solved} / ${all.length} solved · ${reviewed} reviewed</span>
  ${
@@ -357,6 +396,10 @@ async function roadmapPicker() {
           openLesson(+el.dataset.week, all)
         })
     )
+  if ($('roadLanguage')) {
+    languageButton($('roadLanguage'))
+    $('roadLanguage').onclick = () => switchLanguage(true)
+  }
 }
 
 function paragraphs(s) {
@@ -875,6 +918,12 @@ async function init() {
   practice = lessons = data.lessons
   progress = data.progress
   $('roadmap').hidden = !data.hasCourse
+  $('language').hidden = !data.hasEnglish
+  if (data.hasEnglish) {
+    if (localStorage.getItem('go.course.language') === 'en') language = 'en'
+    languageButton($('language'))
+    $('language').onclick = () => switchLanguage()
+  }
   document.body.classList.toggle('hasCourse', data.hasCourse)
   if (data.hasCourse) {
     watchDay(api, (plan) => {

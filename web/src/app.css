@@ -75,6 +75,15 @@ nav button {
   position: relative;
   font-weight: 550;
 }
+#language, #roadLanguage {
+  font-size: 12px;
+  white-space: nowrap;
+}
+#language b, #roadLanguage b {
+  color: #53e0b1;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 nav button.active {
   color: var(--mint);
   box-shadow: inset 0 -2px;

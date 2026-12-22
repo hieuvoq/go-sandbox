@@ -71,6 +71,35 @@ func TestExternalCourse(t *testing.T) {
 	if !strings.Contains(request("course", true, 200), `"Reviewed":true`) {
 		t.Fatal("missing review")
 	}
+	request("course?lang=en", true, 404)
+	request("course?lang=de", true, 400)
+	pack.Weeks[0].Title = "English title"
+	file = filepath.Join(dir, "course.en.local.json")
+	write()
+	primary := filepath.Join(dir, "course.local.json")
+	pack.Weeks[0].Title = entry.Title
+	file = primary
+	write()
+	bilingual, err := configuredCourse(dir, primary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.course = bilingual
+	if !strings.Contains(request("state", true, 200), `"hasEnglish":true`) {
+		t.Fatal("English pack not advertised")
+	}
+	for _, path := range []string{"course", "course?lang=vi", "course?lang=en"} {
+		body := request(path, true, 200)
+		if strings.Contains(body, "English title") != strings.HasSuffix(path, "=en") || !strings.Contains(body, `"Reviewed":true`) {
+			t.Fatalf("%s lost the language or review", path)
+		}
+	}
+	pack.Weeks[0].Cases = append([]example(nil), entry.Cases...)
+	pack.Weeks[0].Cases[0].Want = "different"
+	write()
+	if _, err := configuredCourse(dir, primary); err == nil {
+		t.Fatal("accepted translation with different test expectations")
+	}
 	a.course = nil
 	request("course", true, 404)
 	request("course.demo.cursor/history", true, 404)

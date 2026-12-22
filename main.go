@@ -135,7 +135,7 @@ func (a *app) routes(addr string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		p, err := snapshot(a.db, lessons)
-		reply(w, map[string]any{"lessons": lessons, "progress": p, "hasCourse": a.course != nil}, err)
+		reply(w, map[string]any{"lessons": lessons, "progress": p, "hasCourse": a.course != nil, "hasEnglish": a.course != nil && a.course.english != nil}, err)
 	})
 	mux.HandleFunc("POST /api/course/ratings", a.rate)
 	mux.HandleFunc("GET /api/course/schedule", func(w http.ResponseWriter, r *http.Request) {
@@ -157,7 +157,20 @@ func (a *app) routes(addr string) http.Handler {
 			return
 		}
 		plan, err := loadPlan(a.db, a.course, time.Now())
-		reply(w, map[string]any{"course": a.course, "progress": p, "ratings": plan.Ratings, "schedule": plan.Schedule}, err)
+		pack := a.course
+		switch r.URL.Query().Get("lang") {
+		case "", "vi":
+		case "en":
+			if pack.english == nil {
+				http.Error(w, "English course unavailable", http.StatusNotFound)
+				return
+			}
+			pack = pack.english
+		default:
+			http.Error(w, "unsupported course language", http.StatusBadRequest)
+			return
+		}
+		reply(w, map[string]any{"course": pack, "progress": p, "ratings": plan.Ratings, "schedule": plan.Schedule}, err)
 	})
 	mux.HandleFunc("GET /api/docker", func(w http.ResponseWriter, r *http.Request) { reply(w, dockerReady(r.Context()), nil) })
 	mux.HandleFunc("GET /api/{id}/history", a.api)
