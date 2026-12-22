@@ -31,6 +31,7 @@ type course struct {
 	Rubric      []string
 	questionIDs map[string]bool
 	english     *course
+	guide       *studyGuide
 }
 
 var questionKey = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
@@ -118,6 +119,7 @@ func configuredCourse(dir, override string) (*course, error) {
 	if err != nil || primary == nil || !strings.HasSuffix(override, ".local.json") {
 		return primary, err
 	}
+	primary.loadGuide(override)
 	path := strings.TrimSuffix(override, ".local.json") + ".en.local.json"
 	en, err := loadCourse(path)
 	if errors.Is(err, os.ErrNotExist) {

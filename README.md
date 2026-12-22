@@ -93,3 +93,21 @@ the header or Roadmap to switch content. The browser remembers the choice.
 The server checks that both packs share the same lesson and question IDs,
 starter code, tests and expected results. Both views use the same local progress.
 Keep course files outside this repository.
+
+### Study mode and optional Learning guide
+
+Lessons open in a full-width Learn view. Choose Problem to edit a solution,
+or open Playground directly. Theme and reading position are stored in this
+browser. The Go editor follows the light or dark theme. The daily recall
+queue still starts with a question so it does not reveal the answer.
+
+For an external `course.local.json`, place optional `course.learning.local.json`
+and `course.learning.local.pdf` next to it. Restart the server to reload.
+The JSON uses the same slug and question IDs. Each chapter contains a title,
+hook, topics, a worked example and a self-check. Each topic names question IDs
+and HTTPS sources. A separate links map associates question IDs with further
+reading. The notes map uses the original week IDs. Set optional on a note to
+let a weekly review complete that week without running the coding exercise.
+The PDF is optional. Guide files are served only through the local API and
+are never embedded in the app. Open `/?learning=` to resume the guide or
+supply a chapter or question ID in the query.

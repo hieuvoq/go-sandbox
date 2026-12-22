@@ -23,12 +23,14 @@
         >Go Sandbox
       </div>
       <nav>
+        <button id="learning" hidden title="Learning">Learning</button>
         <button id="roadmap" hidden title="Local course"><i data-lucide="map"></i>Roadmap</button>
-        <button id="language" hidden aria-label="Roadmap language" title="Switch Roadmap language">VI / EN</button>
         <button id="practice"><i data-lucide="book-open"></i>Practice</button
         ><button id="play"><i data-lucide="square-terminal"></i>Playground</button>
       </nav>
       <div class="spacer"></div>
+      <button id="language" hidden aria-label="Roadmap language" title="Switch Roadmap language">VI / EN</button>
+      <button id="theme" title="Switch theme"></button>
       <button id="docker" title="Check Docker status"><span></span>Checking Docker</button>
       <button id="settings" aria-label="Editor settings" title="Editor settings">
         <i data-lucide="settings-2"></i>
@@ -46,8 +48,8 @@
           ><button id="next" aria-label="Next lesson"><i data-lucide="chevron-right"></i></button>
         </div>
         <div class="bar tabs" id="learnnav">
-          <button id="problem"><i data-lucide="file-text"></i>Problem</button>
           <button id="learn"><i data-lucide="book-open"></i>Learn</button>
+          <button id="problem"><i data-lucide="file-text"></i>Problem</button>
           <button id="history"><i data-lucide="history"></i>History</button>
         </div>
         <article id="content"></article>

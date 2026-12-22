@@ -51,7 +51,7 @@ dialog button,
 }
 header {
   height: 64px;
-  background: #12151a;
+  background: var(--canvas);
   border-bottom: 1px solid var(--line);
   padding: 0 23px;
   gap: 18px;
@@ -80,7 +80,7 @@ nav button {
   white-space: nowrap;
 }
 #language b, #roadLanguage b {
-  color: #53e0b1;
+  color: var(--mint);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -194,7 +194,7 @@ main.focus aside {
 }
 #lessonbar {
   min-height: 50px;
-  background: #1b1f26;
+  background: var(--muted);
 }
 #library {
   color: var(--fg);
@@ -232,7 +232,7 @@ small,
   font-size: 12px;
 }
 #file b {
-  color: #51c8ef;
+  color: var(--link);
   font: 900 italic 14px system-ui;
   letter-spacing: -1px;
 }
@@ -244,7 +244,7 @@ article,
 #body {
   overflow: auto;
   scrollbar-width: thin;
-  scrollbar-color: #414856 transparent;
+  scrollbar-color: var(--line) transparent;
 }
 article {
   padding: 24px clamp(18px, 2vw, 34px);
@@ -274,7 +274,7 @@ h3 {
   font-weight: 630;
 }
 p {
-  color: #bfc6d2;
+  color: var(--pale);
   line-height: 1.75;
   margin: 12px 0;
 }
@@ -293,8 +293,8 @@ p {
   padding: 2px 8px;
   font-size: 12px;
   font-weight: 550;
-  background: #262b34;
-  color: #bcc8d7;
+  background: var(--shade);
+  color: var(--pale);
 }
 .easy,
 .ok,
@@ -306,7 +306,7 @@ p {
   background: var(--soft);
 }
 .medium {
-  background: #392f1d;
+  background: var(--warm);
   color: #ffd393;
 }
 .failed {
@@ -322,12 +322,12 @@ pre,
 }
 article code {
   padding: 2px 5px;
-  background: #252b34;
-  color: #b8d9ff;
+  background: var(--shade);
+  color: var(--link);
   border-radius: 4px;
 }
 .sample {
-  background: #101318;
+  background: var(--deep);
   border: 1px solid var(--line);
   padding: 14px 16px;
   border-radius: 9px;
@@ -335,7 +335,7 @@ article code {
   gap: 10px;
 }
 .sample b {
-  color: #82cdfc;
+  color: var(--link);
   font-weight: 500;
 }
 .sample .line {
@@ -352,14 +352,14 @@ article code {
 }
 .flow span {
   padding: 5px 9px;
-  border: 1px solid #363d47;
+  border: 1px solid var(--line);
   font: 13px var(--mono);
   border-radius: 6px;
-  color: #9cacbe;
+  color: var(--dim);
 }
 .flow .win {
   color: var(--mint);
-  border-color: #275447;
+  border-color: var(--green-line);
 }
 .flow svg {
   color: var(--dim);
@@ -372,13 +372,13 @@ details {
 summary {
   cursor: pointer;
   font-weight: 550;
-  color: #dfe6ef;
+  color: var(--pale);
   font-size: 13px;
 }
 summary svg {
   vertical-align: middle;
   margin-right: 7px;
-  color: #f7c66c;
+  color: var(--amber);
 }
 #course {
   border-top: 1px solid var(--line);
@@ -392,7 +392,7 @@ summary svg {
 }
 .track {
   height: 5px;
-  background: #303640;
+  background: var(--line);
   border-radius: 5px;
   overflow: hidden;
 }
@@ -403,7 +403,7 @@ summary svg {
 #editor {
   min-height: 0;
   flex: 1;
-  background: #111419;
+  background: var(--deep);
   position: relative;
   overflow: hidden;
 }
@@ -426,7 +426,7 @@ summary svg {
   gap: 8px;
 }
 #run:hover:not(:disabled) {
-  background: #7be8c4;
+  background: var(--positive);
   color: #09281f;
 }
 #run svg {
@@ -438,7 +438,7 @@ summary svg {
   color: #341317;
 }
 #save svg {
-  color: #81bca9;
+  color: var(--mint);
 }
 #score.ok {
   color: var(--mint);
@@ -450,7 +450,7 @@ summary svg {
   padding: 16px 20px;
 }
 #cases span {
-  background: #292e38;
+  background: var(--shade);
   border-radius: 4px;
   padding: 0 6px;
   font-size: 11px;
@@ -461,14 +461,14 @@ summary svg {
   margin-bottom: 13px;
 }
 .chips button:not(.monaco-editor *) {
-  background: #20242b;
+  background: var(--shade);
   border: 1px solid transparent;
   font-size: 12px;
   padding: 4px 10px;
 }
 .chips button.selected {
-  background: #29313a;
-  border-color: #495867;
+  background: var(--shade);
+  border-color: var(--line);
   color: var(--fg);
 }
 .chips .selected.ok {
@@ -491,15 +491,15 @@ summary svg {
   display: block;
   width: 100%;
   height: 100px;
-  background: #101318;
-  border: 1px solid #414957;
+  background: var(--deep);
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 10px;
   resize: vertical;
 }
 #details pre,
 dialog pre {
-  color: #c5d1df;
+  color: var(--pale);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -535,7 +535,7 @@ dialog .bar {
   gap: 3px;
 }
 .choice.selected {
-  background: #25332f;
+  background: var(--soft);
 }
 .choice .num {
   margin-right: 6px;
@@ -564,8 +564,8 @@ dialog .bar {
   bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
-  background: #303945;
-  border: 1px solid #495360;
+  background: var(--line);
+  border: 1px solid var(--line);
   box-shadow: 0 5px 35px #0006;
   border-radius: 10px;
   padding: 10px 16px;
@@ -794,7 +794,7 @@ dialog.reader .bar {
 .phase {
   padding: 13px 10px 9px;
   border: 1px solid var(--line);
-  background: #12151b;
+  background: var(--deep);
   border-radius: 10px;
 }
 .phase h3 {
@@ -818,7 +818,7 @@ dialog.reader .bar {
   white-space: normal;
   text-align: left;
   width: 100%;
-  color: #d2dbe9;
+  color: var(--pale);
   padding: 8px;
   gap: 10px;
   font-size: 13px;
@@ -834,10 +834,10 @@ dialog.reader .bar {
   display: flex;
 }
 .weekChoice .flag:not(.ok):not(.pending) {
-  color: #697482;
+  color: var(--dim);
 }
 .weekChoice .pending {
-  color: #e8b161;
+  color: var(--amber);
 }
 #body .weekChoice.selected {
   background: var(--soft);
@@ -856,7 +856,7 @@ dialog.reader .bar {
 }
 .reader pre,
 #content pre {
-  background: #252b34;
+  background: var(--shade);
   padding: 10px 12px;
   tab-size: 4;
 }
@@ -886,7 +886,7 @@ table.md td {
   border: 1px solid var(--line);
   padding: 10px;
   margin: 6px 0;
-  background: #13161b;
+  background: var(--deep);
 }
 #content .reading:hover {
   background: var(--muted);

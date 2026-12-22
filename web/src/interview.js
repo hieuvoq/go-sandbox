@@ -1,7 +1,8 @@
+import { setupFigures } from './learning'
 import './interview.css'
 import { dailyPanel, displayDate, planBadge } from './daily'
 
-export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh, onRate, back, drafts = new Map() }) {
+export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh, onRate, back, drafts = new Map(), extra = () => '' }) {
   const { Weeks, Rubric } = data.course
   let plan = data.schedule
   let scores = new Map(Object.entries(data.ratings || {}))
@@ -60,6 +61,7 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
       filter = $('deckFilter'),
       area = $('cardArea')
     select.value = week
+    let reading = initialMode !== todayMode
     let active,
       matches,
       revealed = false
@@ -90,6 +92,7 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
       const q =
         matches.find((q) => q.ID === id) || (!daily && matches.find((q) => !rated(q))) || matches[0]
       if (active !== q) {
+        reading = !daily
         revealed = false
         $('body').scrollTop = 0
       }
@@ -148,6 +151,10 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
             <strong>${rated(q) ? score + ' / 5' : 'Unrated'}</strong>
           </div>
           <h3>${esc(q.Prompt)}</h3>
+          <div class="studySwitch"><button id="readCard" aria-pressed="${reading}">Learn</button><button id="recallCard" aria-pressed="${!reading}">Practice recall</button></div>
+          <div id="studyCard" ${reading?'':'hidden'}>${extra(q.ID)}${paragraphs(q.Detail || q.Answer)}
+          <button class="startLab" id="toRecall">Practice recall →</button></div>
+          <div id="recallPane" ${reading?'hidden':''}>
           <textarea id="scratch" rows="3" aria-label="Practice answer" spellcheck="false" autocomplete="off"
             placeholder="Answer aloud or jot down a reply here. Notes clear on reload."></textarea>
           <button id="flip" aria-expanded="${revealed}">${
@@ -175,7 +182,20 @@ export function interview(data, { $, api, dialog, esc, icon, paragraphs, refresh
                 : ''
             }
           </div>
+          </div>
         </section>`
+      setupFigures(area)
+      function setReading(next) {
+        reading = next
+        $('studyCard').hidden = !reading
+        $('recallPane').hidden = reading
+        $('readCard').setAttribute('aria-pressed', String(reading))
+        $('recallCard').setAttribute('aria-pressed', String(!reading))
+        $('body').scrollTop = 0
+        if (!reading) $('scratch').focus()
+      }
+      $('readCard').onclick = () => setReading(true)
+      $('toRecall').onclick = $('recallCard').onclick = () => setReading(false)
       $('cardIndex').value = index
       $('scratch').value = drafts.get(q.ID) || ''
       $('scratch').oninput = (e) => drafts.set(q.ID, e.target.value)

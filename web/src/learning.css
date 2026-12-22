@@ -1,0 +1,101 @@
+/* Learning reader, standalone and in-app. */
+#studyRoot { color:var(--fg); min-width:0; font:15px/1.7 system-ui,sans-serif; }
+#studyRoot * {box-sizing:border-box}
+dialog.studyDialog,dialog.reader,dialog.interview {width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;color:var(--fg);background:var(--panel)}
+dialog.studyDialog #body {padding:0;max-height:none;overflow:hidden}
+:is(dialog.reader,dialog.interview) #body {max-height:calc(100dvh - 66px);margin:auto;max-width:930px;padding:24px 30px 72px;font-size:16px;line-height:1.8}
+dialog.reader .bar,dialog.interview .bar,dialog.studyDialog .bar {height:60px;padding:0 24px}
+#dialogtitle {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#studyRoot button {font:inherit;color:inherit;border:none;background:transparent;cursor:pointer;white-space:normal;border-radius:7px;padding:8px 12px}
+#studyRoot button:hover {background:var(--muted)}
+#studyRoot button:disabled {opacity:.38}
+.bookTools,.bookEnd {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line)}
+.bookTools {height:64px}
+.bookTools input {font:inherit;flex:1;min-width:0;font-size:14px;border:1px solid var(--line);background:var(--bg);color:var(--fg);padding:10px 14px;border-radius:9px}
+.bookTools small {white-space:nowrap;color:var(--dim)}
+#studyRoot .bookPDF,.bookKicker,.bookList b,.studyFig figcaption,.bookEnd button {color:var(--mint);font-weight:650}
+.bookKicker {font-size:12px;letter-spacing:.09em}
+.bookGrid {display:grid;grid-template-columns:minmax(235px,25%) minmax(0,1fr);height:calc(100dvh - 124px)}
+.bookList,.bookPage {min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.bookList {background:var(--bg);border-right:1px solid var(--line);padding:14px}
+#studyRoot .bookList button {display:flex;width:100%;gap:12px;text-align:left;align-items:baseline;font-size:14px;padding:11px 10px;margin:2px 0}
+#studyRoot .bookList [aria-current=true] {background:var(--soft);color:var(--mint)}
+#studyRoot .bookList button[data-q] {font-size:12px;padding-left:20px}
+.bookPage {padding:34px max(26px,calc((100% - 770px)/2)) 65px;font-size:16px;line-height:1.78;overflow-wrap:anywhere}
+.bookPage p {white-space:pre-line;margin:10px 0 15px}
+.bookPage h1 {font:730 clamp(26px,3vw,38px)/1.19 system-ui;letter-spacing:-.03em;margin:12px 0 18px}
+.bookPage h3 {font-size:21px;line-height:1.45;margin:32px 0 10px;color:var(--fg)}
+.bookHook {font-size:18px;color:var(--dim)}
+.refLinks {display:flex;flex-wrap:wrap;gap:7px 16px;margin:12px 0 18px}
+.refLinks a {color:var(--mint);font-size:13px;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--mint),transparent 60%);text-underline-offset:3px}
+.refLinks a:hover {text-decoration-color:currentColor}
+#studyRoot details {border:0;border-top:1px solid var(--line);border-radius:0;padding:9px 0;background:none}
+#studyRoot summary {display:list-item;cursor:pointer;line-height:1.6;font-weight:600;color:var(--fg);font-size:15px}
+#studyRoot .questionSet>summary {color:var(--mint);font-size:14px}
+#studyRoot .bookQuestion {padding-left:14px;font-size:15px}
+.checkPoint,.studyFig,.applyCard {background:var(--muted);padding:20px 24px;border-radius:12px;margin:22px 0;border:1px solid var(--line)}
+.bookEnd {padding:14px 0;border:0}
+.bookEnd label {cursor:pointer}
+.bookEnd input {accent-color:var(--mint)}
+#studyRoot .tocToggle {display:none}
+.studyFig {font:14px/1.55 system-ui;overflow:hidden}
+.studyFig figcaption {margin-bottom:14px;font-size:15px}
+.studyFig small {display:block;color:var(--dim);margin-top:12px;font-size:13px}
+.stepRow {display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:8px 0}
+.stepRow span,.timeline :is(span,em,small) {font:600 13px/1.5 system-ui;padding:9px 12px;text-align:center;border-radius:7px;background:var(--panel);color:var(--fg);flex:auto}
+.stepRow i {color:var(--dim);font-style:normal}
+.stepRow span:last-child,.timeline span {background:var(--soft);color:var(--mint)}
+.timeline {display:grid;grid-template-columns:auto 1fr 1fr;gap:6px;align-items:center}
+.timeline small {margin:0}
+.timeline b {font-size:12px;color:var(--dim);text-align:center}
+.timeline em {color:var(--amber);background:repeating-linear-gradient(125deg,var(--panel),var(--panel) 5px,var(--bg) 5px,var(--bg) 10px)}
+.chart {margin:18px 0}
+.chart>div {display:flex;align-items:center;gap:8px;font-size:12px;margin:8px 0}
+.chart b {width:115px;flex:none}
+.chart span {height:11px;min-width:3px;border-radius:3px;background:var(--mint)}
+@media(max-width:760px) {
+  #studyRoot .tocToggle {display:flex;font-size:12px}
+  .bookGrid {display:block;position:relative}
+  .bookList {display:none;position:absolute;inset:0;z-index:2}
+  .bookPage {height:100%;padding:24px 16px 55px}
+  .showToc .bookList {display:block}
+  .bookTools {padding:8px;gap:3px}
+  .bookTools small {display:none}
+  .studyFig {padding:13px}
+  .timeline {grid-template-columns:auto 1fr 1fr}
+  .chart b {width:75px}
+  .chart>div {white-space:normal}
+  :is(dialog.reader,dialog.interview) #body {padding:15px}
+}
+
+html body dialog#modal:is(.interview,.reader,.studyDialog) {width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;border-radius:0;margin:0}
+html body dialog#modal:is(.interview,.reader) #body {max-height:calc(100dvh - 62px);padding-bottom:70px;max-width:945px;margin-inline:auto}
+.memoryMap{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center}
+.memoryMap span,.memoryMap b{background:var(--panel);padding:12px 4px;border-radius:7px}
+.memoryMap b{grid-column:1/-1;background:var(--soft);color:var(--mint)}
+.simControls {display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.simControls label {font-weight:600;font-size:13px}
+.simControls select {font:inherit;border:1px solid var(--line);padding:5px 7px;border-radius:6px;background:var(--panel);color:var(--fg)}
+.studyFig output {display:block}
+.studyFig .chart>div {white-space:nowrap}
+.studyFig .chart b {width:105px}
+.studyFig .chart span {flex-shrink:1}
+.studyFig .chart {padding-right:12px}
+.studyFig output strong{color:var(--mint)}
+.studyFig .simControls~output p{font-size:14px;margin-bottom:6px}
+.stepRow b {color:var(--mint);min-width:20px}
+.bookQuestion>p {overflow-wrap:anywhere}
+.refLinks a {overflow-wrap:anywhere}
+@media(max-width:520px) {
+  .studyFig .stepRow {flex-direction:column;gap:3px}
+  .studyFig .stepRow span {width:100%}
+  .studyFig .stepRow i {transform:rotate(90deg);line-height:1}
+  .studyFig .chart b {white-space:normal;width:74px}
+  .studyFig .chart>div {gap:4px;font-size:11px}
+  html body dialog#modal:is(.interview,.reader) #body {padding:14px}
+}
+
+
+.caseIntro {padding:14px 18px;border-left:3px solid var(--mint);font-size:15px;background:var(--soft)}
+.refLinks a {overflow-wrap:anywhere;max-width:100%}
+#studyRoot .bookList button {overflow-wrap:anywhere}

@@ -35,6 +35,9 @@ import {
   Circle,
 } from 'lucide'
 import './app.css'
+import './learning.css'
+import './study.css'
+import { renderGuide, diagram, sources, setupFigures } from './learning'
 import { planBadge, watchDay } from './daily'
 import { interview } from './interview'
 
@@ -149,6 +152,20 @@ const editor = monaco.editor.create($('editor'), {
   contextmenu: false,
   ariaLabel: 'Go code editor',
 })
+function theme(mode) {
+  document.documentElement.dataset.theme = mode
+  monaco.editor.setTheme(mode === 'light' ? 'vs' : 'graphite')
+  $('theme').textContent = mode === 'light' ? '☾' : '☀'
+  $('theme').title = mode === 'light' ? 'Switch to dark mode' : 'Switch to light mode'
+  $('theme').setAttribute('aria-label', $('theme').title)
+}
+theme(localStorage.getItem('go.theme') === 'light' ? 'light' : 'dark')
+$('theme').onclick = () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+  theme(next)
+  localStorage.setItem('go.theme', next)
+}
+
 document.fonts.load('14px Jet').then(() => monaco.editor.remeasureFonts())
 let lessons,
   progress,
@@ -222,6 +239,7 @@ function dialog(title, html, kind = '') {
   $('body').scrollTop = 0
   $('dialogtitle').textContent = title
   $('body').innerHTML = html
+  setupFigures($('body'))
   $('modal').showModal()
   refresh()
 }
@@ -260,6 +278,10 @@ function practicePicker() {
       })
   )
 }
+let guide, hasPDF
+const weekKey = w => w.ID.split('.').pop()
+const noteFor = w => w?.Stage ? guide?.Notes?.[weekKey(w)] : undefined
+const complete = w => progress[w.ID].Reviewed && (noteFor(w)?.optional || progress[w.ID].Solved)
 let language = 'vi'
 const interviewDrafts = new Map()
 
@@ -312,6 +334,7 @@ async function loadRoadmap(lang = language) {
     refresh,
     back: roadmapPicker,
     drafts: interviewDrafts,
+    extra: id => diagram(guide, id, lang) + sources(guide, id),
     onRate: () => {
       if ($('weekStats')) $('weekStats').textContent = deck.summary(lesson.Questions)
     },
@@ -321,10 +344,10 @@ async function loadRoadmap(lang = language) {
 async function roadmapPicker() {
   await loadRoadmap()
   const all = roadmap.Weeks
-  const next = all.findIndex((w) => !progress[w.ID].Solved || !progress[w.ID].Reviewed)
+  const next = all.findIndex((w) => !complete(w))
   const last = all.findIndex((w) => w.ID === localStorage.getItem('go.week'))
   const resume =
-    last >= 0 && !(progress[all[last].ID].Reviewed && progress[all[last].ID].Solved)
+    last >= 0 && !complete(all[last])
       ? last
       : Math.max(0, next)
   const stages = new Map()
@@ -342,20 +365,15 @@ async function roadmapPicker() {
    .map((i) => {
      const l = all[i],
        p = progress[l.ID]
-     const info = p.Solved
-       ? p.Reviewed
-         ? 'Solved and reviewed'
-         : 'Solved'
-       : p.Attempts || p.Draft
-       ? 'In progress'
-       : 'Not started'
+     const cleared = complete(l)
+     const info = cleared ? 'Completed' : p.Solved ? 'Solved' : p.Reviewed ? 'Reviewed' : p.Attempts || p.Draft ? 'In progress' : 'Not started'
      return `<button class="weekChoice ${l.ID === lesson.ID ? 'selected' : ''}" data-week="${i}">
-   <span class="num">${number(i)}</span><span>${esc(l.Title)}</span>
-   ${l.Questions?.length ? `<small class="weekStats">${deck.summary(l.Questions)}</small>` : ''}
-   <span class="flag ${
-     p.Solved ? 'ok' : p.Attempts || p.Draft ? 'pending' : ''
-   }" aria-label="${info}" title="${info}">${icon(
-       p.Solved ? 'circle-check' : p.Attempts || p.Draft ? 'clock-3' : 'circle'
+     <span class="num">${number(i)}</span><span>${esc(l.Title)}</span>
+     ${l.Questions?.length ? `<small class="weekStats">${deck.summary(l.Questions)}</small>` : ''}
+     <span class="flag ${
+       cleared ? 'ok' : p.Solved || p.Reviewed || p.Attempts || p.Draft ? 'pending' : ''
+}" aria-label="${info}" title="${info}">${icon(
+       cleared ? 'circle-check' : p.Solved || p.Reviewed || p.Attempts || p.Draft ? 'clock-3' : 'circle'
      )}</span>
    </button>`
    })
@@ -367,7 +385,7 @@ async function roadmapPicker() {
     `<div class="roadhead">
  ${ $('language').hidden ? '' : '<button id="roadLanguage"></button>' }
  <span class="line">${icon('lock-keyhole')}Private · Local only</span>
- <span>${solved} / ${all.length} solved · ${reviewed} reviewed</span>
+ <span>${all.filter(complete).length} / ${all.length} complete · ${reviewed} reviewed · ${solved} labs solved</span>
  ${
    deck.cards.length
      ? `<button id="allCards">${icon('list-checks')} Interview · ${deck.summary(
@@ -439,42 +457,61 @@ function showWeek(l, name, area) {
   const p = progress[l.ID],
     c = l.Cases[0]
   const title = `<div class="stageName">${esc(l.Stage)}</div><h1>${esc(l.Title)}</h1>
- <div class="meta"><span class="tag easy">${esc(l.Level)}</span><span class="tag">${esc(l.Topic)}</span>
+ <div class="meta"><span class="tag easy">${esc(l.Level)}</span>${noteFor(l)?.separate && name === 'learn' ? '' : `<span class="tag">${esc(l.Topic)}</span>`}
  <span class="line">${icon('clock-3')}${esc(l.Duration)}</span>${
     p.Solved ? '<span class="ok">✓ Solved</span>' : ''
   }</div>`
   if (name === 'problem') {
     area.innerHTML =
       title +
-      `<h3>Exercise</h3><p>${esc(l.Task)}</p>
+      `${noteFor(l) ? `<p class="labLink">${esc(noteFor(l)[language][2])}</p>` : ''}<h3>Exercise</h3><p>${esc(l.Task)}</p>
     <div class="sample"><small>${esc(c.Name)}</small><pre>${esc(c.Input)}</pre><code>→ ${esc(
         c.Want
       )}</code></div>
     <details><summary>${icon('lightbulb')}Hint</summary><p>${esc(l.Hint)}</p></details>
-    <button id="openStudy">Study plan & readings ${icon('arrow-right')}</button>`
+    <button id="openStudy">Back to Learn ${icon('arrow-right')}</button>`
     $('openStudy').onclick = () => show('learn')
     return
   }
-  area.innerHTML =
-    title +
-    `<h3>Concept</h3>${paragraphs(l.Theory)}
- <h3>Weekly plan</h3>${paragraphs(l.Plan)}
- <h3>Private readings</h3>${l.Readings.map(
-   (r, i) =>
-     `<button class="reading" data-read="${i}">${icon('book-open')}<span>${esc(r.Title)}</span>${icon(
-       'chevron-right'
-     )}</button>`
- ).join('')}
- <h3>Interview follow-up</h3><p>${esc(l.Interview)}</p>
- <h3>Self-review</h3>${paragraphs(l.Review)}
- <label class="review"><input id="review" type="checkbox" ${
-   p.Reviewed ? 'checked' : ''
- }> I completed the weekly review</label>`
+  const note = noteFor(l)
+  const [heading, lead, bridge] = note?.[language] || []
+  const vi = language === 'vi'
+  const key = weekKey(l)
+  const figure = guide?.Figures?.[key] ? key : note?.topic
+  const related = guide?.Chapters?.find(ch => ch.ID === note?.topic)
+  const reading = l.Readings.map((r,i) => `<button class="reading" data-read="${i}">${icon('book-open')}<span>${esc(r.Title)}</span>${icon('chevron-right')}</button>`).join('')
+  area.innerHTML = title + `
+    ${lead ? `<h2>${esc(heading)}</h2><p class="lead">${esc(lead)}</p>` : ''}
+    ${diagram(guide,figure,language)}
+    ${note?.separate ? '' : `<h3>${vi?'Cơ chế':'How it works'}</h3>${paragraphs(l.Theory)}`}
+    ${note?.question ? sources(guide,note.question) : ''}
+    ${related ? `<button class="deepDive" id="relatedTopic">${vi?'Đọc chuyên đề':'Read in Vietnamese'} · ${esc(related.Title)} ↗</button>` : ''}
+    <h3>${vi?'Bài đọc':'Readings'}</h3>${reading}
+    <details class="weekPlan"><summary>${vi?'Kế hoạch tuần':'Weekly plan'}</summary>${paragraphs(l.Plan)}</details>
+    <div id="discuss"><h3>${vi?'Tự giải thích':'Check your understanding'}</h3>
+    ${note?.separate ? '' : `<p>${esc(l.Interview)}</p>`}</div>
+    <h3>${vi?'Tự đánh giá':'Self-review'}</h3>${paragraphs(l.Review)}
+    <label class="review"><input id="review" type="checkbox" ${p.Reviewed?'checked':''}> ${vi?'Đã hoàn thành tự đánh giá':'I completed the weekly review'}</label>
+    ${note?.optional ? `<details class="weekPlan"><summary>${vi?'Bài code riêng · không bắt buộc':'Separate optional coding lab'}</summary>${note.separate ? paragraphs(l.Theory) + '<p>' + esc(l.Interview) + '</p>' : ''}` : ''}
+    <section class="applyCard"><h3>${vi?'Vận dụng':'Apply the concept'} · ${esc(l.Topic)}</h3>
+    ${bridge ? `<p>${esc(bridge)}</p>` : ''}
+    <button class="startLab" id="applyLesson">${vi?'Mở bài thực hành':'Open exercise'} ${icon('arrow-right')}</button></section>
+    ${note?.optional ? '</details>' : ''}`
+  $('applyLesson').onclick = () => show('problem')
+  if ($('relatedTopic')) {
+    const direct = note.question
+    if (direct) {
+      const prompt = deck.cards.find(q => q.ID === direct)?.Prompt
+      if (prompt) $('relatedTopic').textContent = (vi ? 'Đọc thêm' : 'Related question') + ' · ' + direct + ' · ' + prompt
+    }
+    $('relatedTopic').onclick = () => openGuide(direct || note.topic)
+  }
   area.querySelectorAll('[data-read]').forEach(
     (btn) =>
       (btn.onclick = () => {
         const item = l.Readings[+btn.dataset.read]
-        dialog(item.Title, paragraphs(item.Text), 'reader')
+        const id = item.Title.split(' ')[0]
+        dialog(item.Title, diagram(guide, id, language) + paragraphs(item.Text) + sources(guide, id), 'reader')
       })
   )
   $('review').onchange = async (e) => {
@@ -505,9 +542,9 @@ function course() {
       (progress[lesson.ID].Attempts ? ' · ' + progress[lesson.ID].Attempts : '')
     $(
       'course'
-    ).innerHTML = `<button id="overall">${pct()} / ${all} solved <span class="spacer"></span>${reviewed} reviewed ${icon(
+    ).innerHTML = `<button id="overall">${lessons.filter(complete).length} / ${all} complete <span class="spacer"></span>${reviewed} reviewed ${icon(
       'chevron-right'
-    )}</button><div class="track"><div style="width:${(100 * pct()) / all}%"></div></div>`
+    )}</button><div class="track"><div style="width:${(100 * lessons.filter(complete).length) / all}%"></div></div>`
     $('overall').onclick = roadmapPicker
     refresh()
     return
@@ -547,6 +584,11 @@ function renderProblem() {
  ${visual}<details><summary>${icon('lightbulb')}Show hint</summary><p>${l.Hint}</p></details>`
 }
 async function show(name) {
+  const read = name !== 'problem' && !isPlay()
+  document.querySelector('main').classList.toggle('readingMode', read)
+  $('work').hidden = read
+  if (!read) requestAnimationFrame(() => editor.layout())
+  $('problem').innerHTML = icon('file-text') + (isPlay() ? 'Guide' : noteFor(lesson)?.optional ? 'Optional lab' : 'Problem')
   view = name
   for (const key of ['problem', 'learn', 'history']) status(key, key === name)
   const area = $('content'),
@@ -554,10 +596,11 @@ async function show(name) {
   area.scrollTop = 0
   if (privateWeek() && name !== 'history') {
     showWeek(l, name, area)
-    if (l.Questions?.length) {
-      area.querySelector('.meta').insertAdjacentHTML(
-        'afterend',
-        `<button id="weekCards">${icon('list-checks')} Interview practice
+    setupFigures(area)
+    if (name === 'learn' && l.Questions?.length) {
+      area.querySelector('#discuss').insertAdjacentHTML(
+        'beforeend',
+        `<button id="weekCards">${icon('list-checks')} ${language === 'vi' ? 'Học và tự ôn' : 'Study questions'} · ${l.Questions.length}
           <span id="weekStats">${deck.summary(l.Questions)}</span>${icon('chevron-right')}</button>`
       )
       $('weekCards').onclick = () => deck.open(index)
@@ -572,7 +615,8 @@ async function show(name) {
   <h3>Limits</h3><p>2 CPUs · 768 MiB · 18 seconds<br>Network disabled · 96 KiB of output</p>`
       : renderProblem()
   } else if (name === 'learn') {
-    area.innerHTML = `<h1>${l.Title}</h1><h3>How it works</h3><p>${l.Theory}</p><h3>Think it through</h3><p>${l.Hint}</p><h3>Interview follow-up</h3><p>${l.Interview}</p>`
+    area.innerHTML = `<h1>${l.Title}</h1><h3>How it works</h3><p>${l.Theory}</p><h3>Think it through</h3><p>${l.Hint}</p><h3>Interview follow-up</h3><p>${l.Interview}</p><section class="applyCard"><h3>Apply the concept</h3><p>${esc(l.Task)}</p><button class="startLab" id="applyLesson">Open exercise →</button></section>`
+    $('applyLesson').onclick = () => show('problem')
   } else {
     area.innerHTML = '<p>Loading runs…</p>'
     try {
@@ -672,8 +716,7 @@ async function openLesson(i, target = lessons) {
     status('play', isPlay())
     $('lessonbar').hidden = isPlay()
     $('learn').hidden = isPlay()
-    $('problem').innerHTML = icon('file-text') + (isPlay() ? 'Guide' : 'Problem')
-    $('tests').hidden = isPlay()
+      $('tests').hidden = isPlay()
     $('file').innerHTML = '<b>GO</b>' + (isPlay() ? 'main.go' : 'solution.go')
     $('cases').innerHTML = isPlay()
       ? icon('terminal') + 'Input'
@@ -700,7 +743,7 @@ async function openLesson(i, target = lessons) {
     $('work').classList.remove('collapsed')
     if (current() && (isPlay() || !latest.Result.Cases?.some(Boolean))) tab = 'output'
     course()
-    show('problem')
+    show(isPlay() ? 'problem' : 'learn')
     renderTests()
     runLabel()
   } catch (e) {
@@ -911,6 +954,25 @@ document.querySelector('.shortcut').textContent = navigator.platform.includes('M
   : 'Ctrl Enter'
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, run)
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => save())
+async function openGuide(initial = '') {
+  try {
+    await loadRoadmap()
+    dialog('Learning', '<div id="studyRoot"></div>', 'studyDialog')
+    renderGuide($('studyRoot'), guide, deck.cards, hasPDF ? downloadGuide : null, language, initial)
+  } catch (e) { notice(e.message) }
+}
+
+async function downloadGuide() {
+  const res = await fetch('/api/learning/pdf', { headers: { 'X-Local-Sandbox': '1' } })
+  if (!res.ok) throw new Error('PDF unavailable')
+  const url = URL.createObjectURL(await res.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'learning.pdf'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60000)
+}
+
 async function init() {
   refresh()
   checkDocker()
@@ -918,6 +980,15 @@ async function init() {
   practice = lessons = data.lessons
   progress = data.progress
   $('roadmap').hidden = !data.hasCourse
+  if (data.hasLearning) {
+    try {
+      const book = await api('learning')
+      guide = book.guide
+      hasPDF = book.hasPDF
+    } catch (e) { notice(e.message) }
+  }
+  $('learning').hidden = !guide
+  $('learning').onclick = () => openGuide()
   $('language').hidden = !data.hasEnglish
   if (data.hasEnglish) {
     if (localStorage.getItem('go.course.language') === 'en') language = 'en'
@@ -931,12 +1002,12 @@ async function init() {
       else planBadge(plan.schedule)
     }, notice)
   }
-  const last = localStorage.getItem('go.lesson') || ''
+  const last = localStorage.getItem('go.lesson') || (data.hasCourse ? 'course.first' : '')
   if (data.hasCourse && last.startsWith('course.')) {
     try {
       await loadRoadmap()
       const i = roadmap.Weeks.findIndex((l) => l.ID === last)
-      if (i >= 0) return openLesson(i, roadmap.Weeks)
+      if (i >= 0 || last === 'course.first') return openLesson(Math.max(0, i), roadmap.Weeks)
     } catch (e) {
       notice(e.message)
     }
@@ -948,4 +1019,7 @@ async function init() {
     )
   )
 }
-init().catch((e) => notice(e.message))
+init().then(() => {
+  const query = new URLSearchParams(location.search)
+  if (guide && query.has('learning')) return openGuide(query.get('learning'))
+}).catch((e) => notice(e.message))

@@ -135,8 +135,10 @@ func (a *app) routes(addr string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		p, err := snapshot(a.db, lessons)
-		reply(w, map[string]any{"lessons": lessons, "progress": p, "hasCourse": a.course != nil, "hasEnglish": a.course != nil && a.course.english != nil}, err)
+		reply(w, map[string]any{"lessons": lessons, "progress": p, "hasCourse": a.course != nil, "hasLearning": a.course != nil && a.course.guide != nil, "hasEnglish": a.course != nil && a.course.english != nil}, err)
 	})
+	mux.HandleFunc("GET /api/learning", a.learning)
+	mux.HandleFunc("GET /api/learning/pdf", a.learning)
 	mux.HandleFunc("POST /api/course/ratings", a.rate)
 	mux.HandleFunc("GET /api/course/schedule", func(w http.ResponseWriter, r *http.Request) {
 		if a.course == nil {

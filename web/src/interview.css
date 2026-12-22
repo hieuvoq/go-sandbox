@@ -2,7 +2,7 @@
 #weekCards,
 #resetDeck {
   background: var(--soft);
-  border: 1px solid #285149;
+  border: 1px solid var(--green-line);
   padding: 8px 12px;
   color: var(--mint);
 }
@@ -45,8 +45,8 @@ dialog.interview {
 .interview select,
 #scratch {
   min-width: 0;
-  border: 1px solid #343b47;
-  background: #101318;
+  border: 1px solid var(--line);
+  background: var(--deep);
   border-radius: 7px;
   color: var(--fg);
   padding: 9px;
@@ -74,7 +74,7 @@ dialog.interview {
 }
 #deckStats span,
 .cardMeta span {
-  color: #f4bf71;
+  color: var(--amber);
 }
 .deckNav {
   margin-bottom: 10px;
@@ -90,7 +90,7 @@ dialog.interview {
 }
 .flash {
   border-radius: 12px;
-  background: #111419;
+  background: var(--deep);
   border: 1px solid var(--line);
   padding: clamp(14px, 2.4vw, 26px);
   overflow-wrap: anywhere;
@@ -139,7 +139,7 @@ dialog.interview {
 }
 #flip:hover,
 #advance:hover {
-  background: #91f2d1;
+  background: var(--positive);
 }
 #reference p {
   white-space: pre-wrap;
@@ -174,7 +174,7 @@ dialog.interview {
   padding: 10px;
   background: var(--panel);
   border: 1px solid var(--line);
-  color: #c2ccdb;
+  color: var(--pale);
 }
 .scale button[aria-pressed='true'] {
   background: var(--soft);
