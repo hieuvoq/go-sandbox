@@ -290,7 +290,7 @@ function useEdition(lang) {
 const weekKey = w => w.ID.split('.').pop()
 const noteFor = w => w?.Stage ? guide?.Notes?.[weekKey(w)] : undefined
 const complete = w => progress[w.ID].Reviewed && (noteFor(w)?.optional || progress[w.ID].Solved)
-let language = 'vi'
+let language
 const interviewDrafts = new Map()
 
 function languageButton(button) {
@@ -1015,12 +1015,12 @@ async function init() {
       }
     } catch (e) { notice(e.message) }
   }
-  useEdition(data.hasEnglish && localStorage.getItem('go.course.language') === 'en' ? 'en' : 'vi')
+  language = data.hasEnglish && localStorage.getItem('go.course.language') !== 'vi' ? 'en' : 'vi'
+  useEdition(language)
   $('learning').hidden = !guide
   $('learning').onclick = () => openGuide()
   $('language').hidden = !data.hasEnglish
   if (data.hasEnglish) {
-    if (localStorage.getItem('go.course.language') === 'en') language = 'en'
     languageButton($('language'))
     $('language').onclick = () => switchLanguage()
   }
