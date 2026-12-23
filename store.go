@@ -28,6 +28,7 @@ func openStore(path string) (*sql.DB, error) {
 	}
 	db.SetMaxOpenConns(1)
 	_, err = db.Exec(`
+ CREATE TABLE IF NOT EXISTS reading(course TEXT PRIMARY KEY, progress TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS ratings(
  course TEXT NOT NULL, question TEXT NOT NULL, score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 5),
  PRIMARY KEY(course, question));

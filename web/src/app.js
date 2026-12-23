@@ -962,6 +962,12 @@ document.querySelector('.shortcut').textContent = navigator.platform.includes('M
   : 'Ctrl Enter'
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter, run)
 editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => save())
+let readingWrites = Promise.resolve()
+function saveReading(state) {
+  readingWrites = readingWrites.then(() => api('course/reading', state))
+    .catch(e => notice(e.message))
+}
+
 async function openGuide(initial = '') {
   try {
     await loadRoadmap()
@@ -972,7 +978,7 @@ async function openGuide(initial = '') {
       return {guide, cards:deck.cards, download:hasPDF ? downloadGuide : null}
     }
     renderGuide($('studyRoot'), guide, deck.cards, hasPDF ? downloadGuide : null,
-      canSwitch ? language : 'vi', initial, canSwitch ? switchBook : null)
+      canSwitch ? language : 'vi', initial, canSwitch ? switchBook : null, null, saveReading)
   } catch (e) { notice(e.message) }
 }
 
@@ -999,6 +1005,12 @@ async function init() {
     try {
       editions.vi = await api('learning')
       if (editions.vi.hasEnglish && data.hasEnglish) editions.en = await api('learning?lang=en')
+      const reading = await api('course/reading')
+      if (reading) {
+        const key = 'go.guide.' + editions.vi.guide.Slug
+        localStorage.setItem(key + '.last', JSON.stringify(reading.Last))
+        localStorage.setItem(key + '.done', JSON.stringify(reading.Done || []))
+      }
     } catch (e) { notice(e.message) }
   }
   useEdition(data.hasEnglish && localStorage.getItem('go.course.language') === 'en' ? 'en' : 'vi')

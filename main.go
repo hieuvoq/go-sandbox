@@ -132,6 +132,10 @@ func (a *app) rate(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) routes(addr string) http.Handler {
+	return a.handler(addr, "")
+}
+
+func (a *app) handler(addr, remote string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/state", func(w http.ResponseWriter, r *http.Request) {
 		p, err := snapshot(a.db, lessons)
@@ -139,6 +143,8 @@ func (a *app) routes(addr string) http.Handler {
 	})
 	mux.HandleFunc("GET /api/learning", a.learning)
 	mux.HandleFunc("GET /api/learning/pdf", a.learning)
+	mux.HandleFunc("GET /api/course/reading", a.reading)
+	mux.HandleFunc("POST /api/course/reading", a.reading)
 	mux.HandleFunc("POST /api/course/ratings", a.rate)
 	mux.HandleFunc("GET /api/course/schedule", func(w http.ResponseWriter, r *http.Request) {
 		if a.course == nil {
@@ -186,7 +192,7 @@ func (a *app) routes(addr string) http.Handler {
 			http.Error(w, "Local requests only", 403)
 			return
 		}
-		if r.Host != addr || (r.Method == "POST" && (r.Header.Get("Origin") != "http://"+addr || r.Header.Get("Content-Type") != "application/json")) {
+		if !allowedRequest(r, addr, remote) {
 			http.Error(w, "Use http://"+addr, 403)
 			return
 		}
@@ -201,7 +207,16 @@ func main() {
 	port := flag.Int("port", 8080, "loopback port")
 	path := flag.String("db", "", "SQLite file (default: user config directory)")
 	coursePath := flag.String("course", "", "external course JSON file or off")
+	cloud := flag.Bool("codespaces", false, "allow this Codespace's private forwarded HTTPS origin")
 	flag.Parse()
+	var remote string
+	if *cloud {
+		host, err := codespaceHost(*port)
+		if err != nil {
+			log.Fatal(err)
+		}
+		remote = host
+	}
 	config, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatal(err)
@@ -224,7 +239,7 @@ func main() {
 	defer db.Close()
 	addr := fmt.Sprintf("127.0.0.1:%d", *port)
 	a := app{db: db, runner: execute, busy: make(chan struct{}, 1), course: c}
-	server := http.Server{Addr: addr, Handler: a.routes(addr), ReadTimeout: 10 * time.Second, WriteTimeout: 35 * time.Second, IdleTimeout: 60 * time.Second}
+	server := http.Server{Addr: addr, Handler: a.handler(addr, remote), ReadTimeout: 10 * time.Second, WriteTimeout: 35 * time.Second, IdleTimeout: 60 * time.Second}
 	log.Printf("http://%s · %s", addr, *path)
 	log.Fatal(server.ListenAndServe())
 }

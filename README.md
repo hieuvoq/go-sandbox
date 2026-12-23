@@ -4,6 +4,38 @@ Practice Go backend exercises in Monaco Editor or run a small program in the Pla
 
 ![The cursor pagination exercise in Go Sandbox](docs/practice.png)
 
+## GitHub Codespaces
+
+Open [a new Codespace on main](https://codespaces.new/hieuvoq/go-sandbox) on the 2-core machine. Use a trusted checkout and approve **Contents: read** for the private `hieuvoq/backend-study` repository. This personal setup requires access to that repository. If you only want the built-in lessons, follow the local setup below.
+
+On startup, [the launcher](.devcontainer/start.sh) checks out the course outside the app repository, builds both language editions and copies the published PDFs. It builds the UI, Go server and Docker runner v3, then starts the app on loopback. In **Ports**, check that **8080** is **Private** before opening it in a browser. Keep the port private. GitHub handles sign-in and the server accepts the exact HTTPS origin for this Codespace when started with `-codespaces`.
+
+The application log is `/workspaces/.go-sandbox/server.log`. To retry a failed setup run `bash .devcontainer/start.sh`. Run `make test-docker` to check the Playground, practice tests and PostgreSQL 17 with dblink. Stop the Codespace after studying to conserve compute. Stopped Codespaces still consume storage and can be deleted after inactivity.
+
+### Keep a copy of your progress
+
+The SQLite file includes drafts, run history, interview ratings, review schedules, chapter completions and the last chapter. Older browser-only chapter marks migrate when you open Learning in the original browser with the updated server. Theme and editor preferences stay in browser storage.
+
+The launcher takes a consistent snapshot at startup and checks for changes every five minutes, keeping the last 24 automatic snapshots in `/workspaces/.go-sandbox/automatic`. These survive a container rebuild but **deleting the Codespace deletes its local snapshots**. Save an independent copy outside Git. In the Codespace terminal:
+
+```sh
+data=/workspaces/.go-sandbox
+python3 scripts/progress.py backup "$data/progress.sqlite" "$data/exports"
+```
+
+Download the printed file from the Codespace using **File → Open Folder** on the exports directory or run `gh codespace cp -c NAME remote:/workspaces/.go-sandbox/exports/FILENAME.sqlite .` in a private folder on your own computer. Backups contain plaintext code and output. Keep them out of source control.
+
+To restore, upload your snapshot outside the repository, then run:
+
+```sh
+data=/workspaces/.go-sandbox
+bash .devcontainer/start.sh stop
+python3 scripts/progress.py restore "$data/import.sqlite" "$data/progress.sqlite"
+bash .devcontainer/start.sh
+```
+
+Restore checks the source and saves the old database under `backups/before-restore` before replacing it. Use one active database at a time. Restore replaces progress and does not merge changes across devices.
+
 ## Start
 
 Install Go 1.22 or newer with CGO and a C compiler, Node.js 20 or newer with npm, Make, and Docker with a running local Linux engine. On macOS, start Docker Desktop first.
@@ -67,7 +99,7 @@ Use a trusted JSON file under 12 MiB. See [course.go](course.go), [lessons.go](l
 - Each week has `ID`, `Stage`, `Title`, `Theory`, `Task`, `Starter`, `Tests` and `Cases`. Optional fields are `Topic`, `Level`, `Duration`, `Hint`, `Interview`, `Plan`, `Review` and `Readings` (an array of objects with `Title` and `Text`).
 - Supply Go files in `package solution`. Each case contains display strings `Name`, `Input` and `Want`. Define matching Go tests `TestCase1`, `TestCase2` and so on, in order.
 
-Keep the course outside this repository, the web bundle and Docker build context. The browser receives the pack, including tests, from the local server. Keep reference answers separate. Any local client able to access the API can read course data. There is no sign-in or encryption at rest. Never forward this port or use an untrusted machine.
+Keep the course outside this repository, the web bundle and Docker build context. The browser receives the pack, including tests, from the local server. Keep reference answers separate. Any local client able to access the API can read course data. There is no sign-in or encryption at rest. Only use the private, authenticated Codespaces port described above for remote access. Never expose the app publicly.
 
 ### Interview practice
 
@@ -97,7 +129,7 @@ Keep course files outside this repository.
 ### Study mode and optional Learning guide
 
 Lessons open in a full-width Learn view. Choose Problem to edit a solution,
-or open Playground directly. Theme and reading position are stored in this
+or open Playground directly. Theme stays in the browser. Reading progress is saved to SQLite and cached in this
 browser. The Go editor follows the light or dark theme. The daily recall
 queue still starts with a question so it does not reveal the answer.
 

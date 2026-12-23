@@ -41,7 +41,7 @@ export function diagram(guide, id, lang='vi') {
   return `<figure class="studyFig"><figcaption>${escape(fig[lang])}</figcaption>${drawing}<small>${escape(caption)}</small>${id==='CS'?simulation('CS',vi):''}</figure>`
 }
 
-export function renderGuide(root, guide, cards, download, lang='vi', initial='', changeLanguage=null, restore=null) {
+export function renderGuide(root, guide, cards, download, lang='vi', initial='', changeLanguage=null, restore=null, persist=null) {
   const vi = lang === 'vi'
   const tr = (vn,en) => vi ? vn : en
   root.lang = lang
@@ -54,7 +54,8 @@ export function renderGuide(root, guide, cards, download, lang='vi', initial='',
   function save(k,v) {
     try { localStorage.setItem(key+k,JSON.stringify(v)) } catch { /* offline storage is optional */ }
   }
-  const done = new Set(read('.done',[]))
+  const ids = new Set(list.map(ch => ch.ID))
+  const done = new Set(read('.done',[]).filter(id => ids.has(id)))
   const qids = ch => ch.Topics.flatMap(t=>t.Questions)
   const active = initial || read('.last','')
   let index = Math.max(0,list.findIndex(ch=>ch.ID===active || qids(ch).includes(active)))
@@ -80,7 +81,7 @@ export function renderGuide(root, guide, cards, download, lang='vi', initial='',
         opened: [...page.querySelectorAll('details')].map(el => el.open),
         controls: [...page.querySelectorAll('[data-sim] select')].map(el => el.value)
       }
-      renderGuide(root, edition.guide, edition.cards, edition.download, next, list[index].ID, changeLanguage, state)
+      renderGuide(root, edition.guide, edition.cards, edition.download, next, list[index].ID, changeLanguage, state, persist)
     } finally {
       button.disabled = false
     }
@@ -103,6 +104,7 @@ export function renderGuide(root, guide, cards, download, lang='vi', initial='',
     index=i
     const ch=list[i]
     save('.last',ch.ID)
+    persist?.({Last:ch.ID, Done:[...done]})
     root.classList.remove('showToc')
     contents()
     const renderQuestion = k=>{
@@ -127,6 +129,7 @@ export function renderGuide(root, guide, cards, download, lang='vi', initial='',
       if(e.target.checked) done.add(ch.ID)
       else done.delete(ch.ID)
       save('.done',[...done])
+      persist?.({Last:ch.ID, Done:[...done]})
       contents()
     }
     setupFigures(page)
