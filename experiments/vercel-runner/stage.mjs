@@ -7,7 +7,8 @@ import {fileURLToPath} from 'node:url'
 const here = fileURLToPath(new URL('.',import.meta.url))
 const repo = resolve(here,'../..')
 const target = resolve(process.argv[2])
-const study = resolve(process.argv[3])
+// CI builds this part in isolation, before attaching the private packs.
+const study = process.argv[3] === '--app-only' ? null : resolve(process.argv[3])
 if(target===repo || target.startsWith(repo+'/') || target.startsWith(repo+'\\')) throw Error('Stage outside the Git checkout')
 const tmp = mkdtempSync(join(tmpdir(),'go-vercel-'))
 try {
@@ -29,7 +30,7 @@ try {
       cwd:tmp,stdio:'inherit',env:{...process.env,GOOS:'linux',GOARCH:'amd64',CGO_ENABLED:'1',CC:process.env.LINUX_CC||'gcc'}
     })
   }
-  for(const suffix of ['.local.json','.learning.local.json','.learning.local.pdf']) for(const stem of ['course','course.en']){
+  if(study) for(const suffix of ['.local.json','.learning.local.json','.learning.local.pdf']) for(const stem of ['course','course.en']){
     const name=stem+suffix
     copyFileSync(join(study,name),join(target,'private',name))
   }
