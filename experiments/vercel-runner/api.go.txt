@@ -1,0 +1,79 @@
+// Second entry point, built only by stage.mjs. No public HTTP listener here.
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+func main() {
+	if err := serveOne(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func serveOne() error {
+	var input struct {
+		Method, Path string
+		Body         json.RawMessage
+	}
+	in := bufio.NewReader(os.Stdin)
+	line, err := in.ReadBytes('\n')
+	if err != nil {
+		return err
+	}
+	if err = json.Unmarshal(line, &input); err != nil {
+		return err
+	}
+	pack, err := configuredCourse(".", filepath.Join("private", "course.local.json"))
+	if err != nil {
+		return err
+	}
+	db, err := openStore(os.Args[1])
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	out := json.NewEncoder(os.Stdout)
+	remote := func(_ context.Context, l lesson, d draft) (result, error) {
+		// Only send the files needed by this exercise to the isolated VM.
+		request := map[string]any{"ID": l.ID, "Tests": l.Tests, "Count": len(l.Cases), "Draft": d}
+		if err := out.Encode(map[string]any{"execute": request}); err != nil {
+			return result{}, err
+		}
+		var reply struct {
+			Result result
+			Error  bool
+		}
+		if err = json.NewDecoder(in).Decode(&reply); err != nil {
+			return result{}, err
+		}
+		if reply.Error {
+			return result{}, fmt.Errorf("sandbox unavailable")
+		}
+		return reply.Result, nil
+	}
+	app := app{db: db, runner: remote, busy: make(chan struct{}, 1), course: pack}
+	const addr = "127.0.0.1:8080"
+	if !strings.HasPrefix(input.Path, "/api/") {
+		return fmt.Errorf("unknown route")
+	}
+	req := httptest.NewRequest(input.Method, "http://"+addr+input.Path, bytes.NewReader(input.Body))
+	req.Header.Set("X-Local-Sandbox", "1")
+	req.Header.Set("Origin", "http://"+addr)
+	req.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	app.routes(addr).ServeHTTP(response, req)
+	if err = db.Close(); err != nil {
+		return err
+	}
+	return out.Encode(map[string]any{"status": response.Code, "body": response.Body.Bytes(), "type": response.Header().Get("Content-Type"), "attachment": response.Header().Get("Content-Disposition")})
+}

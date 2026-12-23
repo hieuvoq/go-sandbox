@@ -1,0 +1,9 @@
+{
+  "name": "go-sandbox-vercel-benchmark",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@vercel/blob": "3.0.1",
+    "@vercel/sandbox": "5.4.1"
+  }
+}

@@ -1,0 +1,92 @@
+// Compiled together with the original runner.go and lessons.go in a temporary directory.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+)
+
+type draft struct{ Code, Stdin string }
+
+func main() {
+	if len(os.Args) != 2 {
+		panic("expected play, tests, or postgres")
+	}
+	kind := os.Args[1]
+	l := lessons[len(lessons)-1]
+	var d draft
+	var want string
+	switch kind {
+	case "submit":
+		var job struct {
+			ID, Tests string
+			Count     int
+			Draft     draft
+		}
+		if err := json.NewDecoder(os.Stdin).Decode(&job); err != nil {
+			panic(err)
+		}
+		if job.Count < 0 || job.Count > 512 {
+			panic("invalid case count")
+		}
+		r, err := execute(context.Background(), lesson{ID: job.ID, Tests: job.Tests, Cases: make([]example, job.Count)}, job.Draft)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		if err = json.NewEncoder(os.Stdout).Encode(r); err != nil {
+			panic(err)
+		}
+		return
+	case "play":
+		d = draft{Code: `package main
+import ("fmt"; "os")
+func main() {
+    var a,b int
+    fmt.Scan(&a,&b)
+    fmt.Println(a*b,os.Getuid())
+}`, Stdin: "6 7\n"}
+		want = "42 65534"
+	case "tests":
+		l = lessons[0]
+		if l.ID != "cursor" || len(l.Cases) != 5 {
+			panic("unexpected cursor fixture")
+		}
+		d.Code = strings.Replace(l.Starter, "e.Block > c.Block", "e.Block > c.Block || e.Block == c.Block && e.Index > c.Index", 1)
+	case "postgres":
+		d.Code = `package main
+import ("fmt"; "os/exec")
+func main(){
+    if b,err:=exec.Command("pg-start").CombinedOutput();err!=nil {panic(string(b)+err.Error())}
+    sql:="SELECT current_setting('server_version'), current_setting('server_version_num')::int/10000, pid <> pg_backend_pid(), value FROM dblink('host=/tmp user=lab dbname=template1', 'SELECT pg_backend_pid(), 6*7') AS remote(pid integer, value integer)"
+    b,err:=exec.Command("psql","-XAtq","-v","ON_ERROR_STOP=1","-h","/tmp","-U","lab","-d","template1","-c",sql).CombinedOutput()
+    if err!=nil {panic(string(b)+err.Error())}
+    fmt.Print(string(b))
+}`
+		want = "|17|t|42"
+	default:
+		panic("unknown benchmark")
+	}
+	r, err := execute(context.Background(), l, d)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	ok := r.Pass && strings.HasSuffix(strings.TrimSpace(r.Output), want)
+	if kind == "tests" {
+		ok = ok && strings.Join(r.Cases, ",") == "pass,pass,pass,pass,pass"
+	}
+	if !ok {
+		fmt.Fprintln(os.Stderr, r.Output)
+		os.Exit(1)
+	}
+	if kind == "tests" {
+		r.Output = "cursor: 5/5"
+	}
+	if err := json.NewEncoder(os.Stdout).Encode(r); err != nil {
+		panic(err)
+	}
+}

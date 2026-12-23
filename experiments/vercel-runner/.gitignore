@@ -1,0 +1,11 @@
+.vercel/
+.env*
+probe.exe
+probe-local
+probe-linux
+results*.jsonl
+*.local
+*.local.*
+private/
+*.pem
+*.key

@@ -1,0 +1,37 @@
+{
+  "functions": {
+    "api/index.mjs": {
+      "includeFiles": "private/**",
+      "maxDuration": 90
+    }
+  },
+  "regions": [
+    "sin1"
+  ],
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "/api/index"
+    }
+  ],
+  "outputDirectory": "public",
+  "headers": [
+    {
+      "headers": [
+        {
+          "value": "nosniff",
+          "key": "X-Content-Type-Options"
+        },
+        {
+          "value": "no-referrer",
+          "key": "Referrer-Policy"
+        },
+        {
+          "value": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+          "key": "Content-Security-Policy"
+        }
+      ],
+      "source": "/(.*)"
+    }
+  ]
+}

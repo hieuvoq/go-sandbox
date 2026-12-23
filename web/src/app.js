@@ -202,6 +202,8 @@ function modified() {
   timer = setTimeout(save, 450)
   if (latest && !controller) renderTests()
 }
+const savedLabel = location.hostname.endsWith('.vercel.app') ? 'Saved on Vercel' : 'Saved locally'
+
 async function save() {
   clearTimeout(timer)
   if (!dirty) return true
@@ -215,7 +217,7 @@ async function save() {
     progress[id].Draft = d
     if (lesson.ID === id && rev === revision) {
       dirty = false
-      $('save').innerHTML = icon('cloud-check') + 'Saved locally'
+      $('save').innerHTML = icon('cloud-check') + savedLabel
       refresh()
     }
     return true
@@ -729,7 +731,7 @@ async function openLesson(i, target = lessons) {
     $('cases').innerHTML = isPlay()
       ? icon('terminal') + 'Input'
       : icon('list-checks') + 'Test cases <span>' + l.Cases.length + '</span>'
-    $('save').innerHTML = icon('cloud-check') + (p.Draft ? 'Saved locally' : 'Starter code')
+    $('save').innerHTML = icon('cloud-check') + (p.Draft ? savedLabel : 'Starter code')
     $('details').replaceChildren()
     editor.setModel(null)
     model?.dispose()
