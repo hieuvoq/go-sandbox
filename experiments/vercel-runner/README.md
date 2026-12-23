@@ -4,6 +4,12 @@ This directory is separate from the local app and Codespaces. Use a personal pro
 
 See the [benchmark report](RESULTS.md) for measured latency and resource usage.
 
+## Automated deployment
+
+A push to main requests a build in a separate private workflow. The notification job runs without checking out code. Its environment is restricted to main and only holds the dispatch path and a GitHub credential limited to Actions on the receiving repository. A green notification means the build request was accepted. Check the private workflow for the production result.
+
+The private job uses `stage.mjs <empty-directory> --app-only` inside an isolated builder, validates the output, and attaches study files outside this checkout. The application-only output is incomplete until the private job adds the course. The deployment reuses the existing runner snapshot. Changes to the VM image or probe require preparing a compatible snapshot separately.
+
 ## Local checks
 
 From the repository root, build the UI and Docker image with `make setup`, then change to `experiments/vercel-runner`. Use Node 22+, npm, Go and Docker Desktop or Linux Docker.

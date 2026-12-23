@@ -1,0 +1,39 @@
+name: Request production build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.repository == 'hieuvoq/go-sandbox' && github.ref == 'refs/heads/main'
+    environment: notify-production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      # No checkout, build scripts, private files or Vercel credentials in this job.
+      - name: Dispatch the private workflow on its own main branch
+        env:
+          DISPATCH_TOKEN: ${{ secrets.STUDY_DISPATCH_TOKEN }}
+          DISPATCH_PATH: ${{ secrets.STUDY_DISPATCH_PATH }}
+        shell: python
+        run: |
+          import http.client, os, re, sys
+          path = os.environ["DISPATCH_PATH"].strip()
+          token = os.environ["DISPATCH_TOKEN"].strip()
+          if not token or not re.fullmatch(r"/repos/hieuvoq/[\w.-]+/actions/workflows/deploy.yml/dispatches", path):
+              sys.exit("Configure the notification environment secrets.")
+          # Never follow redirects or print private response bodies / workflow URLs.
+          client = http.client.HTTPSConnection("api.github.com", timeout=30)
+          client.request("POST", path, b'{"ref":"main"}', {
+              "Authorization": "Bearer " + token,
+              "User-Agent": "go-sandbox-ci",
+              "Accept": "application/vnd.github+json",
+              "Content-Type": "application/json",
+          })
+          status = client.getresponse().status
+          if status not in (200, 204):
+              sys.exit(f"Build request rejected (HTTP {status}).")
+          print("Private build requested. Check the deployment workflow for its result.")
