@@ -27,9 +27,16 @@ func allowedRequest(r *http.Request, addr, remote string) bool {
 	if r.Host == addr && (origin == "" || origin == "http://"+addr) {
 		return true
 	}
-	if remote == "" || (origin != "" && origin != "https://"+remote) {
+	if remote == "" {
 		return false
 	}
-	// Codespaces can replace Host with the tunnel's local destination.
-	return r.Host == remote || r.Host == addr || r.Host == "localhost:"+strings.TrimPrefix(addr, "127.0.0.1:")
+	// The GitHub tunnel rewrites both Host and a matching browser Origin.
+	// Bind that pair to this exact Codespace, never to a wildcard domain.
+	local := "localhost:" + strings.TrimPrefix(addr, "127.0.0.1:")
+	if r.Host == local {
+		return r.Header.Get("X-Forwarded-Host") == remote &&
+			r.Header.Get("X-Forwarded-Proto") == "https" &&
+			(origin == "" || origin == "http://"+local || origin == "https://"+remote)
+	}
+	return (r.Host == remote || r.Host == addr) && (origin == "" || origin == "https://"+remote)
 }

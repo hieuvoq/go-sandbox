@@ -34,9 +34,27 @@ func TestCodespaceBoundary(t *testing.T) {
 		req.Header.Set("Origin", tc.origin)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Forwarded-Host", host)
+		req.Header.Set("X-Forwarded-Proto", "https")
 		if allowedRequest(req, addr, tc.remote) != tc.want {
 			t.Errorf("unexpected decision for %+v", tc)
 		}
+	}
+	req := httptest.NewRequest("POST", "http://localhost:8080/api/play/run", nil)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "http://localhost:8080")
+	req.Header.Set("X-Forwarded-Host", host)
+	req.Header.Set("X-Forwarded-Proto", "https")
+	if !allowedRequest(req, addr, host) || allowedRequest(req, addr, "") {
+		t.Fatal("tunnel origin handling")
+	}
+	req.Header.Set("X-Forwarded-Proto", "http")
+	if allowedRequest(req, addr, host) {
+		t.Fatal("insecure tunnel")
+	}
+	req.Header.Set("X-Forwarded-Proto", "https")
+	req.Header.Set("X-Forwarded-Host", "other-8080.app.github.dev")
+	if allowedRequest(req, addr, host) {
+		t.Fatal("wrong tunnel")
 	}
 	t.Setenv("GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN", "example.org")
 	if _, err := codespaceHost(8080); err == nil {

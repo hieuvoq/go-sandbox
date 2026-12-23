@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 umask 077
 data=/workspaces/.go-sandbox
 mkdir -p "$data"
+# The Codespaces mount can inherit a default ACL that overrides umask.
+chmod 700 "$data"
 study="$data/backend-study"
 pack="$study/sandbox-course"
 db="$data/progress.sqlite"
